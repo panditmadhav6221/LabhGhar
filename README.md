@@ -1,113 +1,257 @@
-# LabhGhar
-# 🏛️ LabhGhar (लाभगढ़) - Aapki Yojana, Aapka Haq
+# 🏛️ LabhGhar - Smart Government Scheme Discovery Platform
 
-LabhGhar is a secure, premium mobile application designed to simplify the discovery, eligibility verification, and tracking of Indian government schemes. By catering to personalized user profiles (category, age, state, etc.), LabhGhar connects citizens directly to the benefits they deserve.
-
----
-
-## 🚀 Key Features
-
-*   **🔍 Personalised Scheme Filtering:** Advanced filter system targeting user attributes such as Category (General, OBC, SC, ST), Age, State/Region, Gender, Income, Education Level, Marital Status, and Occupation.
-*   **🔒 Secure Document Tracker:** In-app encrypted vault for managing citizen documents (Aadhaar Card, PAN Card, Driving License, Domicile, etc.) protected by a secure **4-Digit Pin Pad Lock** with auto-lock timing.
-*   **☁️ DigiLocker Integration:** A fully simulated, realistic DigiLocker OAuth interface. Allows users to link their account via Mobile/Aadhaar, input OTP and Security PIN, and import verified government certificates displaying a green **DigiLocker Verified Badge**.
-*   **📢 Dual Language Interface:** Seamless translation support for both **English** and **Hindi (हिन्दी)**.
-*   **🎨 Premium UI/UX:** Stunning glassmorphism design layouts, custom gradients, interactive card elements, and **Auto Theme Presets** (System Light/Dark mode).
-*   **🛡️ Custom Cross-Platform Alerts:** Responsive, theme-aware error/success custom modals replacing default system popups for a consistent web and mobile experience.
+LabhGhar is a secure and user-friendly mobile application that helps Indian citizens discover, verify, and track government welfare schemes based on their personal profile. By analyzing factors such as age, category, income, education, occupation, gender, and state, LabhGhar provides personalized scheme recommendations and simplifies access to government benefits.
 
 ---
 
-## 🛠️ Architecture & Tech Stack
+# 🚀 Features
 
-### Frontend (Mobile App)
-*   **Framework:** React Native (Expo)
-*   **Navigation:** React Navigation (Native Stack & Bottom Tabs)
-*   **State & Storage:** React Context API & AsyncStorage
-*   **Icons & Gradients:** Expo Vector Icons & Expo Linear Gradient
+## 🔍 Personalized Scheme Discovery
 
-### Backend (REST API)
-*   **Framework:** FastAPI (Python)
-*   **Database:** Supabase (PostgreSQL Cloud DB)
-*   **Server:** Uvicorn
-*   **ORM / Query Builder:** Postgrest Sync Client
+Find government schemes that match your eligibility using advanced filters based on:
+
+* Category (General, OBC, SC, ST)
+* Age
+* Gender
+* State
+* Annual Income
+* Education Level
+* Marital Status
+* Occupation
 
 ---
 
-## 📂 Project Structure Map
+## 🔒 Secure Document Tracker
 
-```bash
+Store and manage important government documents securely within the app.
+
+Supported documents include:
+
+* Aadhaar Card
+* PAN Card
+* Driving License
+* Domicile Certificate
+* Income Certificate
+* Caste Certificate
+* Other Government Documents
+
+Features:
+
+* Secure 4-digit PIN protection
+* Automatic session locking
+* Easy document management
+
+---
+
+## ☁️ DigiLocker Integration (Simulated)
+
+Experience a realistic DigiLocker authentication flow.
+
+Features include:
+
+* Login using Mobile Number or Aadhaar
+* OTP Verification
+* Security PIN Authentication
+* Import verified government documents
+* DigiLocker Verified badge for imported certificates
+
+---
+
+## 🌐 Multi-language Support
+
+The application supports:
+
+* English
+* Hindi (हिन्दी)
+
+More regional languages will be added in future releases.
+
+---
+
+## 🎨 Modern User Interface
+
+* Premium Glassmorphism Design
+* Responsive Layouts
+* Beautiful Gradient Components
+* Dark & Light Theme Support
+* Smooth User Experience
+* Theme-aware Custom Components
+
+---
+
+## 🛡️ Custom Alert System
+
+Instead of using default system popups, LabhGhar provides custom-designed alerts that offer:
+
+* Better user experience
+* Consistent design
+* Light/Dark theme compatibility
+* Success, Warning, Error, and Confirmation dialogs
+
+---
+
+# 🛠️ Tech Stack
+
+## Frontend
+
+* React Native (Expo)
+* React Navigation
+* React Context API
+* AsyncStorage
+* Expo Vector Icons
+* Expo Linear Gradient
+
+---
+
+## Backend
+
+* FastAPI (Python)
+* Supabase (PostgreSQL)
+* Uvicorn
+* PostgREST Client
+
+---
+
+# 📂 Project Structure
+
+```text
 LabhGhar/
-├── labhghar_app/                    # Core React Native & FastAPI codebase
-    ├── App.js                       # Root Navigation & Guard router
-    │
-    ├── 📂 src/                      # Mobile App codebase
-    │   ├── 📂 api/
-    │   │   └── client.js            # Network calls config (Automatic Local/Dev IP switcher)
-    │   ├── 📂 components/
-    │   │   └── CustomAlert.js       # Premium dark/light theme aware custom popup alerts
-    │   ├── 📂 context/
-    │   │   ├── AuthContext.js       # Manages user session state & persistence
-    │   │   ├── LanguageContext.js   # Hindi/English translator context
-    │   │   └── ThemeContext.js      # App dark mode manager
-    │   ├── 📂 screens/
-    │   │   ├── LoginScreen.js       # Login UI utilizing CustomAlerts
-    │   │   ├── SignupScreen.js      # Register logic with custom form validation
-    │   │   ├── DocumentTracker.js   # Secure Pin pad & DigiLocker document import flow
-    │   │   └── ProfileScreen.js     # User personal metadata forms
-    │   └── 📂 i18n/                 # Localization dictionaries
-    │
-    └── 📂 backend/                  # FastAPI Backend Server code
-        ├── main.py                  # API routes & app startup router
-        ├── database.py              # Supabase DB connection layer
-        ├── 📂 routes/               # Modularized route handlers (auth, schemes, bookmarks)
-        └── requirements.txt         # Backend Python packages list
+│
+├── labhghar_app/
+│   ├── App.js
+│   │
+│   ├── src/
+│   │   ├── api/
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── screens/
+│   │   ├── navigation/
+│   │   ├── i18n/
+│   │   └── assets/
+│   │
+│   └── backend/
+│       ├── main.py
+│       ├── database.py
+│       ├── routes/
+│       ├── models/
+│       └── requirements.txt
+│
+└── README.md
 ```
 
 ---
 
-## ⚙️ Installation & Setup
+# ⚙️ Installation
 
-### 1. Backend Server Setup
-To configure and spin up the Python server locally:
+## Backend Setup
 
-1.  Navigate into the backend directory:
-    ```bash
-    cd labhghar_app/backend
-    ```
-2.  Activate the python virtual environment (Windows):
-    ```bash
-    .\venv\Scripts\activate
-    ```
-3.  Install necessary requirements:
-    ```bash
-    pip install -r requirements.txt
-    ```
-4.  Start the FastAPI application on all network interfaces:
-    ```bash
-    python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-    ```
+Navigate to the backend directory:
 
-### 2. Frontend Mobile Setup
-To configure the React Native Expo app:
+```bash
+cd labhghar_app/backend
+```
 
-1.  Navigate into the app directory:
-    ```bash
-    cd labhghar_app
-    ```
-2.  Install dependencies:
-    ```bash
-    npm install
-    ```
-3.  Configure active server IP:
-    Open `src/api/client.js` and set the `DEV_IP` to your computer's local IP address (e.g. `10.51.223.78`) so that physical mobile devices on the same Wi-Fi can communicate with your backend.
-4.  Launch Expo packager:
-    ```bash
-    npx expo start
-    ```
-5.  Scan the QR code in **Expo Go** app (Android/iOS) to test on a physical phone, or run in web browser!
+Activate the virtual environment (Windows):
+
+```bash
+.\venv\Scripts\activate
+```
+
+Install the required dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Start the FastAPI server:
+
+```bash
+python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+```
 
 ---
 
-## 🔒 Security & Verification Details
-*   **Password Encryption:** All passwords stored in database are secured using **Bcrypt** hashing algorithms.
-*   **Session Token Protection:** API routes are guarded with JWT Authorization headers (`Authorization: Bearer <token>`).
-*   **DigiLocker Verification:** Imported certificates have a unique `isDigiLockerVerified` flag attached to avoid database duplicates and authenticate the integrity of user profile claims.
+## Frontend Setup
+
+Navigate to the project folder:
+
+```bash
+cd labhghar_app
+```
+
+Install project dependencies:
+
+```bash
+npm install
+```
+
+Update your local backend IP address inside:
+
+```text
+src/api/client.js
+```
+
+Example:
+
+```javascript
+const DEV_IP = "YOUR_LOCAL_IP";
+```
+
+Start the Expo development server:
+
+```bash
+npx expo start
+```
+
+Scan the QR code using the Expo Go app or run the application in a web browser.
+
+---
+
+# 🔒 Security
+
+* Passwords are securely hashed before storage.
+* Protected API routes use JWT authentication.
+* User sessions are securely managed.
+* DigiLocker imported documents include an `isDigiLockerVerified` flag to prevent duplicate imports.
+* Sensitive user data is handled securely throughout the application.
+
+---
+
+# 🚀 Future Enhancements
+
+* Real DigiLocker API Integration
+* AI-based Scheme Recommendation
+* Push Notifications
+* Voice Assistant Support
+* Offline Access
+* Bookmark & Share Schemes
+* Admin Dashboard
+* Support for Additional Indian Languages
+
+---
+
+# 🤝 Contributing
+
+Contributions are welcome!
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Commit your changes.
+4. Push your branch.
+5. Open a Pull Request.
+
+---
+
+# 📄 License
+
+This project is licensed under the MIT License.
+
+---
+
+# 👨‍💻 Developer
+
+**Madhav Pandit**
+
+B.Tech Computer Science & Engineering (AI & ML)
+
+Passionate about building impactful technology that makes government services more accessible and transparent for every citizen.
