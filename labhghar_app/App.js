@@ -21,6 +21,7 @@ import InfoScreen from "./src/screens/InfoScreen";
 import DocumentTracker from "./src/screens/DocumentTracker";
 import GovtUpdates from "./src/screens/GovtUpdates";
 import AppInfoScreen from "./src/screens/AppInfoScreen";
+import FilterScreen from "./src/screens/FilterScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -39,11 +40,12 @@ function MainTabs() {
           else if (route.name === "BookmarksTab") iconName = focused ? "heart" : "heart-outline";
           return <Ionicons name={iconName} size={size} color={color} />;
         },
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.textMuted,
+        tabBarActiveTintColor: colors.tabBarActive,
+        tabBarInactiveTintColor: colors.tabBarInactive,
         tabBarStyle: {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
+          borderTopWidth: 1,
         },
       })}
     >
@@ -96,6 +98,7 @@ function AppNavigator() {
         <Stack.Screen name="DocumentTracker" component={DocumentTracker} />
         <Stack.Screen name="GovtUpdates" component={GovtUpdates} />
         <Stack.Screen name="AppInfo" component={AppInfoScreen} />
+        <Stack.Screen name="FilterScreen" component={FilterScreen} />
       </Stack.Navigator>
     </AuthGuard>
   );

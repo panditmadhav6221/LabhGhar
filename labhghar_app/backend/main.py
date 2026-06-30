@@ -37,3 +37,8 @@ def root():
 @app.get("/api/health")
 def health():
     return {"status": "ok", "version": "2.0"}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)

@@ -14,7 +14,7 @@ import { LanguageContext } from "../context/LanguageContext";
 const INFO_DATA = {
   categories: {
     icon: "people",
-    gradient: ["#6C63FF", "#3F3D99"],
+    gradientKey: "navy",
     items: [
       { icon: "woman", titleHi: "Mahila Yojanaayein", titleEn: "Women Schemes", descHi: "Mahilaon ke liye Beti Bachao, Udyogini, Sukanya Samriddhi aur bhi bahut kuch.", descEn: "Beti Bachao, Udyogini, Sukanya Samriddhi and more for women.", nav: { userGender: "Female" }, count: "4+" },
       { icon: "man", titleHi: "General Varg", titleEn: "General Category", descHi: "Sabhi nagrik ke liye PM Kisan, Mudra Loan, Jan Dhan aur anya.", descEn: "PM Kisan, Mudra Loan, Jan Dhan and more for all citizens.", nav: { userCategory: "General" }, count: "10+" },
@@ -31,7 +31,7 @@ const INFO_DATA = {
   },
   documents: {
     icon: "document-text",
-    gradient: ["#F093FB", "#F5576C"],
+    gradientKey: "saffron",
     items: [
       { icon: "card", titleHi: "Pehchaan Patra", titleEn: "Identity Proof", descHi: "Aadhaar Card, PAN Card, Voter ID, Passport - yeh sab zaroori hain.", descEn: "Aadhaar Card, PAN Card, Voter ID, Passport - all are essential." },
       { icon: "wallet", titleHi: "Aay Praman Patra", titleEn: "Income Certificate", descHi: "Garib varg ke liye BPL Card, EWS Certificate zaroori hai bahut si yojanaaon mein.", descEn: "BPL Card, EWS Certificate needed for many schemes for economically weaker sections." },
@@ -43,7 +43,7 @@ const INFO_DATA = {
   },
   howtoapply: {
     icon: "rocket",
-    gradient: ["#4FACFE", "#00F2FE"],
+    gradientKey: "green",
     items: [
       { icon: "person-add", titleHi: "Profile Banaayein", titleEn: "Create Profile", descHi: "Sabse pehle apna account banayein ya login karein. Apna naam, umar, category, state aur baaki details bharein.", descEn: "First create your account or login. Fill your name, age, category, state and other details.", tip: "Tip: Sahi details bharo taaki sahi schemes dikhein!", tipEn: "Tip: Fill correct details to see right schemes!" },
       { icon: "search", titleHi: "Yojana Dhundhein", titleEn: "Find Schemes", descHi: "Profile banane ke baad 'Find Schemes' pe click karein. Aapke liye jo bhi schemes eligible hain wo dikhengi.", descEn: "After profile, click 'Find Schemes'. All eligible schemes for you will appear.", tip: "13 filters lagake sahi results paayein!", tipEn: "Use 13 filters for accurate results!" },
@@ -62,6 +62,13 @@ export default function InfoScreen({ route, navigation }) {
   const type = route.params?.type || "categories";
   const data = INFO_DATA[type];
 
+  const gradientMap = {
+    navy: [colors.navyBlue, colors.headerGradientEnd],
+    saffron: [colors.saffron, colors.headerGradientEnd],
+    green: [colors.green, colors.headerGradientEnd],
+  };
+  const gradient = gradientMap[data.gradientKey] || gradientMap.navy;
+
   const getTitle = () => {
     if (type === "categories") return lang === "hi" ? "Sabhi Varg" : "All Categories";
     if (type === "documents") return lang === "hi" ? "Zaroori Dastaavez" : "Required Documents";
@@ -70,18 +77,23 @@ export default function InfoScreen({ route, navigation }) {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <LinearGradient colors={data.gradient} style={styles.header}>
+      <LinearGradient colors={gradient} style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color="#FFF" />
         </TouchableOpacity>
         <Ionicons name={data.icon} size={40} color="#FFF" />
         <Text style={styles.headerTitle}>{getTitle()}</Text>
       </LinearGradient>
+      <View style={styles.tricolorStrip}>
+        <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+      </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {type === "documents" && (
           <TouchableOpacity
-            style={[styles.trackBtn, { backgroundColor: data.gradient[0] }]}
+            style={[styles.trackBtn, { backgroundColor: gradient[0] }]}
             activeOpacity={0.8}
             onPress={() => navigation.navigate("DocumentTracker")}
           >
@@ -146,8 +158,8 @@ export default function InfoScreen({ route, navigation }) {
               }
             }}
           >
-            <View style={[styles.cardIconWrap, { backgroundColor: data.gradient[0] + "20" }]}>
-              <Ionicons name={item.icon} size={24} color={data.gradient[0]} />
+            <View style={[styles.cardIconWrap, { backgroundColor: gradient[0] + "20" }]}>
+              <Ionicons name={item.icon} size={24} color={gradient[0]} />
             </View>
             <View style={styles.cardContent}>
               <View style={styles.cardTitleRow}>
@@ -155,8 +167,8 @@ export default function InfoScreen({ route, navigation }) {
                   {lang === "hi" ? item.titleHi : item.titleEn}
                 </Text>
                 {item.count && (
-                  <View style={[styles.countBadge, { backgroundColor: data.gradient[0] + "20" }]}>
-                    <Text style={[styles.countText, { color: data.gradient[0] }]}>{item.count}</Text>
+                  <View style={[styles.countBadge, { backgroundColor: gradient[0] + "20" }]}>
+                    <Text style={[styles.countText, { color: gradient[0] }]}>{item.count}</Text>
                   </View>
                 )}
               </View>
@@ -165,7 +177,7 @@ export default function InfoScreen({ route, navigation }) {
               </Text>
               {type === "categories" && item.nav && (
                 <View style={styles.cardAction}>
-                  <Text style={[styles.cardActionText, { color: data.gradient[0] }]}>
+                  <Text style={[styles.cardActionText, { color: gradient[0] }]}>
                     {lang === "hi" ? "Yojanaayein dekhein →" : "View Schemes →"}
                   </Text>
                 </View>
@@ -360,4 +372,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     letterSpacing: 0.2,
   },
+  tricolorStrip: { flexDirection: "row", height: 4 },
+  stripPart: { flex: 1 },
 });

@@ -36,6 +36,7 @@ def scheme_from_row(s: dict, is_bookmarked: bool = False) -> SchemeResponse:
         description_hi=s.get("description_hi"),
         documents=s.get("documents") or [],
         official_link=s.get("official_link"),
+        apply_link=s.get("apply_link"),
         is_bookmarked=is_bookmarked,
     )
 

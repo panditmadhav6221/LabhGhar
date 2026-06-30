@@ -16,8 +16,9 @@ def _extract_token(
 
 
 def get_current_user(
-    auth_data: dict = Depends(lambda authorization=None, token=None: token_manager.verify_token(_extract_token(authorization, token)))
+    raw_token: str = Depends(_extract_token),
 ) -> dict:
+    auth_data = token_manager.verify_token(raw_token)
     user_id = auth_data["user_id"]
     result = supabase.table("users").select("*").eq("id", user_id).execute()
     if not result.data:

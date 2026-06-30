@@ -65,7 +65,9 @@ export default function SchemeListScreen({ route, navigation }) {
   const { t, lang } = React.useContext(LanguageContext);
   const { token } = React.useContext(AuthContext);
 
-  const userName = route.params?.userName || "User";
+  const isTab = route.name === "SchemesTab";
+
+  const userName = route.params?.userName || (isTab ? "" : "User");
   const userCategory = route.params?.userCategory || "";
   const userAge = route.params?.userAge || 0;
   const userState = route.params?.userState || "national";
@@ -191,7 +193,10 @@ export default function SchemeListScreen({ route, navigation }) {
         )
       );
     } catch (err) {
-      Alert.alert("Error", err.message);
+      Alert.alert(
+        lang === "hi" ? "त्रुटि" : "Error",
+        lang === "hi" ? "Bookmark update nahi ho paya" : "Could not update bookmark"
+      );
     } finally {
       setBookmarkLoading((prev) => ({ ...prev, [scheme.id]: false }));
     }
@@ -215,8 +220,8 @@ export default function SchemeListScreen({ route, navigation }) {
         activeOpacity={0.7}
       >
         <View style={styles.cardHeader}>
-          <View style={[styles.deptBadge, { backgroundColor: colors.primary + "15" }]}>
-            <Text style={[styles.deptText, { color: colors.primary }]}>
+          <View style={[styles.deptBadge, { backgroundColor: colors.navyBlue + "15" }]}>
+            <Text style={[styles.deptText, { color: colors.navyBlue }]}>
               {item.department}
             </Text>
           </View>
@@ -228,12 +233,12 @@ export default function SchemeListScreen({ route, navigation }) {
         <Text style={[styles.schemeTitle, { color: colors.text }]}>{title}</Text>
 
         <View style={styles.benefitRow}>
-          <Ionicons name="gift" size={16} color={colors.success} />
-          <Text style={[styles.benefitText, { color: colors.success }]}>{benefit}</Text>
+          <Ionicons name="gift" size={16} color={colors.green} />
+          <Text style={[styles.benefitText, { color: colors.green }]}>{benefit}</Text>
         </View>
 
         <View style={styles.cardFooter}>
-          <Text style={[styles.categoryTag, { color: colors.primary, backgroundColor: colors.primary + "15" }]}>
+          <Text style={[styles.categoryTag, { color: colors.navyBlue, backgroundColor: colors.navyBlue + "15" }]}>
             {item.category}
           </Text>
           <View style={styles.footerRight}>
@@ -263,23 +268,38 @@ export default function SchemeListScreen({ route, navigation }) {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <LinearGradient colors={[colors.primary, colors.primaryLight]} style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
-          <Ionicons name="arrow-back" size={24} color="#FFF" />
-        </TouchableOpacity>
+      {/* Government-style Header */}
+      <LinearGradient colors={[colors.headerGradientStart, colors.headerGradientEnd]} style={styles.header}>
+        <View style={styles.tricolorStrip}>
+          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+        </View>
+        {!isTab && (
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={styles.backButton}
+          >
+            <Ionicons name="arrow-back" size={24} color="#FFF" />
+          </TouchableOpacity>
+        )}
         <View style={styles.headerContent}>
           <Text style={styles.greeting}>
-            {t.namaste} {userName}!
+            {isTab
+              ? (lang === "hi" ? "सभी योजनाएं" : "All Schemes")
+              : `${t.namaste} ${userName}!`}
           </Text>
-          <Text style={styles.filterInfo}>
-            {t.category}: {userCategory} | {t.ageFilter}: {userAge} | {t.yourState}: {userState}
-            {offline ? "  (Offline)" : ""}
-          </Text>
+          {isTab ? (
+            <Text style={styles.filterInfo}>
+              {lang === "hi" ? "सरकारी योजनाओं की पूरी सूची" : "Complete list of government schemes"}
+            </Text>
+          ) : (
+            <Text style={styles.filterInfo}>
+              {t.category}: {userCategory || (lang === "hi" ? "सभी" : "All")} | {t.ageFilter}: {userAge || (lang === "hi" ? "सभी" : "All")} | {t.yourState}: {userState}
+            </Text>
+          )}
           {!loading && (
-            <Text style={styles.count}>
+            <Text style={[styles.count, { color: colors.saffron }]}>
               {schemes.length} {t.schemesFound}
             </Text>
           )}
@@ -304,7 +324,7 @@ export default function SchemeListScreen({ route, navigation }) {
 
       {loading ? (
         <View style={styles.emptyContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={colors.navyBlue} />
           <Text style={[styles.emptyTitle, { color: colors.textSecondary, marginTop: 15 }]}>
             {t.schemes}...
           </Text>
@@ -333,58 +353,45 @@ export default function SchemeListScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    paddingTop: 50,
-    paddingBottom: 20,
-    paddingHorizontal: 20,
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
-  },
+  container: { flex: 1 },
+
+  // Government Header
+  header: { paddingTop: 0, paddingBottom: 16, paddingHorizontal: 16 },
+  tricolorStrip: { flexDirection: "row", height: 4 },
+  stripPart: { flex: 1 },
   backButton: {
-    marginBottom: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 8,
+    marginBottom: 8,
   },
-  headerContent: {
-    gap: 4,
-  },
-  greeting: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#FFFFFF",
-  },
-  filterInfo: {
-    fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
-  },
-  count: {
-    fontSize: 14,
-    fontWeight: "bold",
-    color: "#ECC94B",
-    marginTop: 4,
-  },
+  headerContent: { gap: 4, paddingHorizontal: 4 },
+  greeting: { fontSize: 20, fontWeight: "bold", color: "#FFFFFF" },
+  filterInfo: { fontSize: 12, color: "rgba(255,255,255,0.7)" },
+  count: { fontSize: 13, fontWeight: "bold", marginTop: 4 },
+
+  // Search
   searchContainer: {
     flexDirection: "row",
     alignItems: "center",
     margin: 16,
-    borderRadius: 12,
-    paddingHorizontal: 15,
+    borderRadius: 10,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderWidth: 1,
     gap: 10,
   },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 20,
-  },
+  searchInput: { flex: 1, fontSize: 14 },
+
+  // List
+  listContent: { paddingHorizontal: 16, paddingBottom: 20 },
   card: {
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: 12,
+    padding: 14,
     marginBottom: 12,
     borderWidth: 1,
     elevation: 2,
@@ -395,83 +402,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 10,
   },
-  deptBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  deptText: {
-    fontSize: 11,
-    fontWeight: "bold",
-  },
-  ageLimit: {
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  schemeTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-    marginBottom: 8,
-  },
-  benefitRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 10,
-  },
-  benefitText: {
-    fontSize: 13,
-    fontWeight: "600",
-    flex: 1,
-  },
+  deptBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
+  deptText: { fontSize: 10, fontWeight: "bold" },
+  ageLimit: { fontSize: 10, fontWeight: "600" },
+  schemeTitle: { fontSize: 15, fontWeight: "bold", marginBottom: 8 },
+  benefitRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 10 },
+  benefitText: { fontSize: 12, fontWeight: "600", flex: 1 },
   cardFooter: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
   categoryTag: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "bold",
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 6,
   },
-  footerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  bookmarkBtn: {
-    padding: 4,
-  },
-  viewMore: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  emptyContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 40,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-  },
-  emptyText: {
-    fontSize: 14,
-    textAlign: "center",
-    lineHeight: 22,
-  },
-  retryBtn: {
-    marginTop: 16,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  retryBtnText: {
-    color: "#FFF",
-    fontSize: 14,
-    fontWeight: "bold",
-  },
+  footerRight: { flexDirection: "row", alignItems: "center", gap: 10 },
+  bookmarkBtn: { padding: 4 },
+  viewMore: { fontSize: 11, fontWeight: "600" },
+
+  // Empty
+  emptyContainer: { flex: 1, alignItems: "center", justifyContent: "center", padding: 40 },
+  emptyTitle: { fontSize: 16, fontWeight: "bold" },
+  emptyText: { fontSize: 13, textAlign: "center", lineHeight: 20 },
 });

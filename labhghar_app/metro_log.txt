@@ -1,0 +1,6 @@
+Starting project at C:\Users\lenovo\OneDrive\Desktop\LabhGhar\labhghar_app
+Starting Metro Bundler
+
+Waiting on http://localhost:8081
+Logs for your project will appear below.
+Web Bundled 352ms index.js (655 modules)

@@ -1,4 +1,4 @@
-import React, { useState, useContext } from "react";
+import React, { useState, useContext, useMemo } from "react";
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Alert,
   Linking,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -25,6 +26,18 @@ const SchemeDetailScreen = ({ navigation, route }) => {
   const [checkedDocs, setCheckedDocs] = useState([]);
   const [isBookmarked, setIsBookmarked] = useState(scheme.is_bookmarked || scheme.isBookmarked || false);
 
+  const schemeTitle = lang === "hi" ? scheme.title_hi || scheme.title : scheme.title;
+  const schemeDescription = lang === "hi" ? scheme.description_hi || scheme.description : scheme.description;
+  const schemeBenefit = lang === "hi" ? scheme.benefit_hi || scheme.benefit : scheme.benefit;
+  const schemeDepartment = lang === "hi" ? scheme.department_hi || scheme.department : scheme.department;
+  const documents = scheme.documents || [];
+
+  const checkedCount = useMemo(
+    () => checkedDocs.filter(Boolean).length,
+    [checkedDocs]
+  );
+  const allDocsChecked = documents.length === 0 || checkedCount === documents.length;
+
   const toggleDocCheck = (index) => {
     setCheckedDocs((prev) => {
       const newChecked = [...prev];
@@ -33,11 +46,18 @@ const SchemeDetailScreen = ({ navigation, route }) => {
     });
   };
 
-  const shareScheme = () => {
-    const title = lang === "hi" ? scheme.title_hi || scheme.title : scheme.title;
-    const benefit = lang === "hi" ? scheme.benefit_hi || scheme.benefit : scheme.benefit;
-    const text = `LabhGhar App se scheme info:\n\nScheme: ${title}\nBenefit: ${benefit}\nCategory: ${scheme.category}\nAge: ${maxAge} tak`;
-    Linking.openURL(`whatsapp://send?text=${encodeURIComponent(text)}`);
+  const shareScheme = async () => {
+    try {
+      const title = lang === "hi" ? scheme.title_hi || scheme.title : scheme.title;
+      const benefit = lang === "hi" ? scheme.benefit_hi || scheme.benefit : scheme.benefit;
+      const text = `LabhGhar App se scheme info:\n\nScheme: ${title}\nBenefit: ${benefit}\nCategory: ${scheme.category}\nAge: ${maxAge} tak`;
+      await Linking.openURL(`whatsapp://send?text=${encodeURIComponent(text)}`);
+    } catch (err) {
+      Alert.alert(
+        lang === "hi" ? "शेयर नहीं हो सका" : "Could not share",
+        lang === "hi" ? "WhatsApp install nahi hai ya share nahi ho paya" : "WhatsApp not installed or sharing failed"
+      );
+    }
   };
 
   const toggleBookmark = async () => {
@@ -54,7 +74,10 @@ const SchemeDetailScreen = ({ navigation, route }) => {
         setIsBookmarked(true);
       }
     } catch (err) {
-      Alert.alert("Error", "Bookmark update nahi ho paya");
+      Alert.alert(
+        lang === "hi" ? "त्रुटि" : "Error",
+        lang === "hi" ? "Bookmark update nahi ho paya" : "Could not update bookmark"
+      );
     }
   };
 
@@ -65,87 +88,125 @@ const SchemeDetailScreen = ({ navigation, route }) => {
     }
   };
 
-  const schemeTitle = lang === "hi" ? scheme.title_hi || scheme.title : scheme.title;
-  const schemeDescription = lang === "hi" ? scheme.description_hi || scheme.description : scheme.description;
-  const schemeBenefit = lang === "hi" ? scheme.benefit_hi || scheme.benefit : scheme.benefit;
-  const schemeDepartment = lang === "hi" ? scheme.department_hi || scheme.department : scheme.department;
-  const documents = scheme.documents || [];
+  const openLink = (url) => {
+    if (Platform.OS === "web") {
+      window.open(url, "_blank");
+    } else {
+      Linking.openURL(url).catch(() => {
+        Alert.alert(
+          lang === "hi" ? "लिंक नहीं खुला" : "Could not open link",
+          lang === "hi"
+            ? `कृपया यह लिंक ब्राउज़र में खोलें:\n${url}`
+            : `Please open this link in a browser:\n${url}`,
+          [{ text: "OK", style: "cancel" }]
+        );
+      });
+    }
+  };
+
+  const handleApplyNow = () => {
+    if (documents.length > 0 && !allDocsChecked) {
+      const unchecked = documents.length - checkedCount;
+      Alert.alert(
+        lang === "hi" ? "जरूरी दस्तावेज बाकी हैं" : "Required Documents Pending",
+        lang === "hi"
+          ? `कृपया सभी जरूरी दस्तावेज टिक करें। ${unchecked} दस्तावेज अभी बाकी हैं।`
+          : `Please tick all required documents. ${unchecked} document(s) remaining.`,
+        [{ text: lang === "hi" ? "ठीक है" : "OK", style: "cancel" }]
+      );
+      return;
+    }
+    const link = scheme.apply_link || scheme.applyLink || scheme.official_link || scheme.officialLink;
+    if (link) {
+      openLink(link);
+    } else {
+      Alert.alert(
+        lang === "hi" ? "आवेदन कैसे करें?" : "How to Apply?",
+        lang === "hi"
+          ? `इस योजना के लिए आवेदन करने हैं, कृपया ${schemeDepartment} से संपर्क करें या अपने नजदीकी सरकारी कार्यालय में जाएं।`
+          : `To apply for this scheme, please contact the ${schemeDepartment} or visit your nearest government office.`,
+        [{ text: lang === "hi" ? "ठीक है" : "OK", style: "cancel" }]
+      );
+    }
+  };
+
+  const applyBtnBg = allDocsChecked ? colors.saffron : "#999";
+  const applyBtnOpacity = allDocsChecked ? 1 : 0.6;
+  const applyIcon = allDocsChecked ? "paper-plane" : "document-text";
+  const applyLabel = allDocsChecked
+    ? (lang === "hi" ? "अभी आवेदन करें" : "Apply Now")
+    : (lang === "hi" ? `दस्तावेज टिक करें (${checkedCount}/${documents.length})` : `Tick Documents (${checkedCount}/${documents.length})`);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <LinearGradient colors={[colors.primary, colors.primaryLight]} style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>{schemeTitle}</Text>
-        <TouchableOpacity onPress={toggleBookmark}>
-          <Ionicons
-            name={isBookmarked ? "heart" : "heart-outline"}
-            size={26}
-            color={isBookmarked ? "#ff4757" : "#fff"}
-          />
-        </TouchableOpacity>
+      <LinearGradient colors={[colors.headerGradientStart, colors.headerGradientEnd]} style={styles.header}>
+        <View style={styles.tricolorStrip}>
+          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+        </View>
+        <View style={styles.headerRow}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Ionicons name="arrow-back" size={24} color="#fff" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle} numberOfLines={1}>{schemeTitle}</Text>
+          <TouchableOpacity onPress={toggleBookmark}>
+            <Ionicons
+              name={isBookmarked ? "heart" : "heart-outline"}
+              size={26}
+              color={isBookmarked ? colors.saffron : "#fff"}
+            />
+          </TouchableOpacity>
+        </View>
       </LinearGradient>
 
       <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
-        <View style={[styles.card, { backgroundColor: colors.card }]}>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.badgeRow}>
-            <View style={[styles.badge, { backgroundColor: colors.primary + "20" }]}>
-              <Ionicons name="business-outline" size={14} color={colors.primary} />
-              <Text style={[styles.badgeText, { color: colors.primary }]}>{schemeDepartment}</Text>
+            <View style={[styles.badge, { backgroundColor: colors.navyBlue + "15" }]}>
+              <Ionicons name="business-outline" size={14} color={colors.navyBlue} />
+              <Text style={[styles.badgeText, { color: colors.navyBlue }]}>{schemeDepartment}</Text>
             </View>
-            <View style={[styles.badge, { backgroundColor: colors.success + "20" }]}>
-              <Ionicons name="pricetag-outline" size={14} color={colors.success} />
-              <Text style={[styles.badgeText, { color: colors.success }]}>{scheme.category}</Text>
+            <View style={[styles.badge, { backgroundColor: colors.green + "15" }]}>
+              <Ionicons name="pricetag-outline" size={14} color={colors.green} />
+              <Text style={[styles.badgeText, { color: colors.green }]}>{scheme.category}</Text>
             </View>
           </View>
-
           <Text style={[styles.title, { color: colors.text }]}>{schemeTitle}</Text>
-
-          <View style={styles.infoRow}>
-            <Ionicons name="gift-outline" size={20} color={colors.success} />
+          <View style={[styles.infoRow, { borderBottomColor: colors.border }]}>
+            <Ionicons name="gift-outline" size={20} color={colors.green} />
             <View style={styles.infoTextWrap}>
-              <Text style={[styles.infoLabel, { color: colors.textMuted }]}>
-                {lang === "hi" ? "Labh" : "Benefit"}
-              </Text>
-              <Text style={[styles.infoValue, { color: colors.success }]}>{schemeBenefit}</Text>
+              <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{lang === "hi" ? "लाभ" : "Benefit"}</Text>
+              <Text style={[styles.infoValue, { color: colors.green }]}>{schemeBenefit}</Text>
             </View>
           </View>
-
-          <View style={styles.infoRow}>
-            <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+          <View style={[styles.infoRow, { borderBottomColor: colors.border }]}>
+            <Ionicons name="calendar-outline" size={20} color={colors.navyBlue} />
             <View style={styles.infoTextWrap}>
-              <Text style={[styles.infoLabel, { color: colors.textMuted }]}>
-                {lang === "hi" ? "Aayu Seema" : "Age Limit"}
-              </Text>
+              <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{lang === "hi" ? "आयु सीमा" : "Age Limit"}</Text>
               <Text style={[styles.infoValue, { color: colors.text }]}>
-                {lang === "hi" ? `${maxAge} saal tak` : `Up to ${maxAge} years`}
+                {lang === "hi" ? `${maxAge} साल तक` : `Up to ${maxAge} years`}
               </Text>
             </View>
           </View>
-
-          <View style={styles.infoRow}>
-            <Ionicons name="pricetag-outline" size={20} color={colors.primary} />
+          <View style={[styles.infoRow, { borderBottomColor: colors.border, borderBottomWidth: 0 }]}>
+            <Ionicons name="pricetag-outline" size={20} color={colors.navyBlue} />
             <View style={styles.infoTextWrap}>
-              <Text style={[styles.infoLabel, { color: colors.textMuted }]}>
-                {lang === "hi" ? "Varg" : "Category"}
-              </Text>
+              <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{lang === "hi" ? "वर्ग" : "Category"}</Text>
               <Text style={[styles.infoValue, { color: colors.text }]}>{scheme.category}</Text>
             </View>
           </View>
         </View>
 
-        <View style={[styles.card, { backgroundColor: colors.card }]}>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            {lang === "hi" ? "Vivaran" : "Description"}
+            {lang === "hi" ? "विवरण" : "Description"}
           </Text>
-          <Text style={[styles.description, { color: colors.textSecondary }]}>
-            {schemeDescription}
-          </Text>
+          <Text style={[styles.description, { color: colors.textSecondary }]}>{schemeDescription}</Text>
         </View>
 
         {documents.length > 0 && (
-          <View style={[styles.card, { backgroundColor: colors.card }]}>
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
               {t.requiredDocuments}
             </Text>
@@ -159,13 +220,13 @@ const SchemeDetailScreen = ({ navigation, route }) => {
                 <Ionicons
                   name={checkedDocs[index] ? "checkbox" : "square-outline"}
                   size={22}
-                  color={checkedDocs[index] ? colors.success : colors.textMuted}
+                  color={checkedDocs[index] ? colors.green : colors.textMuted}
                 />
                 <Text
                   style={[
                     styles.docText,
                     {
-                      color: checkedDocs[index] ? colors.success : colors.text,
+                      color: checkedDocs[index] ? colors.green : colors.text,
                       textDecorationLine: checkedDocs[index] ? "line-through" : "none",
                     },
                   ]}
@@ -177,21 +238,30 @@ const SchemeDetailScreen = ({ navigation, route }) => {
           </View>
         )}
 
+        <TouchableOpacity
+          style={[styles.applyBtn, { backgroundColor: applyBtnBg, opacity: applyBtnOpacity }]}
+          onPress={handleApplyNow}
+          activeOpacity={0.8}
+        >
+          <Ionicons name={applyIcon} size={20} color="#fff" />
+          <Text style={styles.applyBtnText}>{applyLabel}</Text>
+        </TouchableOpacity>
+
         {(scheme.official_link || scheme.officialLink) && (
           <TouchableOpacity
-            style={[styles.linkBtn, { backgroundColor: colors.primary }]}
+            style={[styles.linkBtn, { backgroundColor: colors.navyBlue }]}
             onPress={openOfficialLink}
           >
             <Ionicons name="open-outline" size={20} color="#fff" />
             <Text style={styles.linkBtnText}>
-              {lang === "hi" ? "Adhikarik Link Dekhein" : "View Official Link"}
+              {lang === "hi" ? "अधिकारिक लिंक देखें" : "View Official Link"}
             </Text>
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity style={[styles.shareBtn, { borderColor: colors.primary }]} onPress={shareScheme}>
-          <Ionicons name="logo-whatsapp" size={20} color="#25d366" />
-          <Text style={[styles.shareBtnText, { color: colors.primary }]}>
+        <TouchableOpacity style={[styles.shareBtn, { borderColor: colors.green }]} onPress={shareScheme}>
+          <Ionicons name="logo-whatsapp" size={20} color={colors.green} />
+          <Text style={[styles.shareBtnText, { color: colors.green }]}>
             {t.shareScheme}
           </Text>
         </TouchableOpacity>
@@ -203,91 +273,58 @@ const SchemeDetailScreen = ({ navigation, route }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
+  container: { flex: 1 },
+  header: { paddingTop: 0, paddingBottom: 12 },
+  tricolorStrip: { flexDirection: "row", height: 4 },
+  stripPart: { flex: 1 },
+  headerRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingTop: 48,
-    paddingBottom: 16,
     paddingHorizontal: 16,
+    paddingTop: 8,
+    gap: 12,
   },
   backBtn: {
-    marginRight: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  headerTitle: {
-    flex: 1,
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  scrollArea: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
+  headerTitle: { flex: 1, color: "#fff", fontSize: 16, fontWeight: "700" },
+  scrollArea: { flex: 1, paddingHorizontal: 16, paddingTop: 16 },
   card: {
-    borderRadius: 14,
-    padding: 18,
+    borderRadius: 12,
+    padding: 16,
     marginBottom: 14,
+    borderWidth: 1,
     elevation: 2,
   },
-  badgeRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 12,
-  },
+  badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
   badge: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 20,
+    borderRadius: 6,
     gap: 4,
   },
-  badgeText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: "800",
-    marginBottom: 16,
-    lineHeight: 26,
-  },
+  badgeText: { fontSize: 11, fontWeight: "600" },
+  title: { fontSize: 18, fontWeight: "800", marginBottom: 16, lineHeight: 24 },
   infoRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    marginBottom: 14,
-    gap: 12,
-  },
-  infoTextWrap: {
-    flex: 1,
-  },
-  infoLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    marginBottom: 2,
-    textTransform: "uppercase",
-  },
-  infoValue: {
-    fontSize: 15,
-    fontWeight: "500",
-    lineHeight: 20,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: "800",
     marginBottom: 12,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    gap: 12,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
   },
-  description: {
-    fontSize: 14,
-    lineHeight: 22,
-  },
+  infoTextWrap: { flex: 1 },
+  infoLabel: { fontSize: 11, fontWeight: "600", marginBottom: 2, textTransform: "uppercase" },
+  infoValue: { fontSize: 14, fontWeight: "500", lineHeight: 20 },
+  sectionTitle: { fontSize: 16, fontWeight: "800", marginBottom: 12, textTransform: "uppercase", letterSpacing: 0.5 },
+  description: { fontSize: 13, lineHeight: 20 },
   docRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -295,38 +332,39 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     gap: 10,
   },
-  docText: {
-    fontSize: 14,
-    flex: 1,
+  docText: { fontSize: 13, flex: 1 },
+  applyBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+    gap: 10,
+    elevation: 4,
   },
+  applyBtnText: { color: "#fff", fontSize: 16, fontWeight: "800", letterSpacing: 0.5 },
   linkBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 14,
-    borderRadius: 12,
-    marginBottom: 14,
+    borderRadius: 10,
+    marginBottom: 12,
     gap: 8,
   },
-  linkBtnText: {
-    color: "#fff",
-    fontSize: 15,
-    fontWeight: "700",
-  },
+  linkBtnText: { color: "#fff", fontSize: 14, fontWeight: "700" },
   shareBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 2,
-    marginBottom: 14,
+    marginBottom: 12,
     gap: 8,
   },
-  shareBtnText: {
-    fontSize: 15,
-    fontWeight: "700",
-  },
+  shareBtnText: { fontSize: 14, fontWeight: "700" },
 });
 
 export default SchemeDetailScreen;

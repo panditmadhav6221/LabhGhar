@@ -87,9 +87,14 @@ export default function ForgotPasswordScreen({ navigation }) {
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <StatusBar barStyle="light-content" />
         <LinearGradient
-          colors={[colors.primary, colors.primaryLight]}
+          colors={[colors.headerGradientStart, colors.headerGradientEnd]}
           style={styles.header}
         >
+          <View style={styles.tricolorStrip}>
+            <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+            <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+            <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+          </View>
           <TouchableOpacity
             style={styles.backButton}
             onPress={() => navigation.goBack()}
@@ -124,7 +129,7 @@ export default function ForgotPasswordScreen({ navigation }) {
               activeOpacity={0.8}
             >
               <LinearGradient
-                colors={[colors.primary, colors.primaryLight]}
+                colors={[colors.headerGradientStart, colors.headerGradientEnd]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.loginButtonGradient}
@@ -152,11 +157,16 @@ export default function ForgotPasswordScreen({ navigation }) {
       />
 
       <LinearGradient
-        colors={[colors.primary, colors.primaryLight]}
+        colors={[colors.headerGradientStart, colors.headerGradientEnd]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.header}
       >
+        <View style={styles.tricolorStrip}>
+          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+        </View>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
@@ -243,7 +253,7 @@ export default function ForgotPasswordScreen({ navigation }) {
               activeOpacity={0.8}
             >
               <LinearGradient
-                colors={[colors.primary, colors.primaryLight]}
+                colors={[colors.headerGradientStart, colors.headerGradientEnd]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.loginButtonGradient}
@@ -290,8 +300,15 @@ const styles = StyleSheet.create({
     paddingTop: 50,
     paddingBottom: 40,
     paddingHorizontal: 24,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+  },
+  tricolorStrip: {
+    flexDirection: "row",
+    height: 4,
+  },
+  stripPart: {
+    flex: 1,
   },
   backButton: {
     position: "absolute",

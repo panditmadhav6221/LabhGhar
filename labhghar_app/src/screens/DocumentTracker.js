@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useContext } from "react";
 import {
   View,
   Text,
@@ -17,6 +17,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { ThemeContext } from "../context/ThemeContext";
 import { LanguageContext } from "../context/LanguageContext";
+import { AuthContext } from "../context/AuthContext";
+import { generatePin, verifyPin as apiVerifyPin } from "../api/client";
+import * as ImageManipulator from "expo-image-manipulator";
 
 const DOC_TYPES = [
   { key: "aadhaar", icon: "finger-print", color: "#FF6B6B", titleHi: "Aadhaar Card", titleEn: "Aadhaar Card", validYears: 0 },
@@ -131,14 +134,15 @@ const DIGILOCKER_MOCK_DOCS = [
 export default function DocumentTracker({ navigation }) {
   const { colors } = React.useContext(ThemeContext);
   const { lang } = React.useContext(LanguageContext);
+  const { user, token, setUser } = useContext(AuthContext);
 
   const [phase, setPhase] = useState("loading");
   const [pinInput, setPinInput] = useState("");
-  const [confirmPin, setConfirmPin] = useState("");
-  const [isConfirmStep, setIsConfirmStep] = useState(false);
+  const [generatedPin, setGeneratedPin] = useState("");
   const [wrongAttempts, setWrongAttempts] = useState(0);
   const [lockedTimer, setLockedTimer] = useState(0);
   const [isLocked, setIsLocked] = useState(false);
+  const [pinLoading, setPinLoading] = useState(false);
   const pinInputRef = useRef(null);
 
   const [documents, setDocuments] = useState([]);
@@ -158,12 +162,17 @@ export default function DocumentTracker({ navigation }) {
 
   useEffect(() => {
     (async () => {
-      const pin = await AsyncStorage.getItem("docTrackerPin");
       const docs = await AsyncStorage.getItem("userDocuments");
       if (docs) setDocuments(JSON.parse(docs));
-      setPhase(pin ? "locked" : "setup");
+      if (user?.pin_verified) {
+        setPhase("unlocked");
+      } else if (user?.verification_pin) {
+        setPhase("verify");
+      } else {
+        setPhase("setup");
+      }
     })();
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     if (lockedTimer > 0) {
@@ -177,10 +186,10 @@ export default function DocumentTracker({ navigation }) {
   }, [lockedTimer, isLocked]);
 
   useEffect(() => {
-    if ((phase === "setup" || phase === "locked") && !isLocked) {
+    if ((phase === "setup" || phase === "verify" || phase === "locked") && !isLocked) {
       setTimeout(() => pinInputRef.current?.focus(), 300);
     }
-  }, [phase, isLocked, isConfirmStep]);
+  }, [phase, isLocked]);
 
   // Naye DigiLocker States aur function handlers start hote hain:
   const handleDigiLockerNext = () => {
@@ -271,52 +280,59 @@ export default function DocumentTracker({ navigation }) {
     await AsyncStorage.setItem("userDocuments", JSON.stringify(docs));
   };
 
-  const handlePinSubmit = () => {
-    if (isLocked) return;
-    if (pinInput.length < 4) {
-      Alert.alert(lang === "hi" ? "Truti" : "Error", lang === "hi" ? "Kam se kam 4 digit ka PIN daalein" : "Enter at least 4 digits");
+  const handlePinSubmit = async () => {
+    if (isLocked || pinLoading) return;
+    if (pinInput.length < 6) {
+      Alert.alert(lang === "hi" ? "Truti" : "Error", lang === "hi" ? "6 digit ka PIN daalein" : "Enter 6-digit PIN");
       return;
     }
 
-    if (phase === "setup" && !isConfirmStep) {
-      setConfirmPin(pinInput);
-      setPinInput("");
-      setIsConfirmStep(true);
-      setTimeout(() => pinInputRef.current?.focus(), 200);
-    } else if (phase === "setup" && isConfirmStep) {
-      if (pinInput === confirmPin) {
-        AsyncStorage.setItem("docTrackerPin", confirmPin);
-        setPhase("unlocked");
+    if (phase === "setup") {
+      setPinLoading(true);
+      try {
+        const res = await generatePin(token);
+        setGeneratedPin(res.pin);
         setPinInput("");
-        setIsConfirmStep(false);
-        setConfirmPin("");
-      } else {
-        Alert.alert(lang === "hi" ? "PIN Match Nahi Hua" : "PIN Mismatch", lang === "hi" ? "Dobara PIN set karein" : "Please set PIN again");
-        setPinInput("");
-        setIsConfirmStep(false);
-        setConfirmPin("");
+        setPhase("show-pin");
+      } catch (e) {
+        Alert.alert(lang === "hi" ? "Truti" : "Error", e.message || "PIN generate nahi ho paya");
+      } finally {
+        setPinLoading(false);
       }
-    } else if (phase === "locked") {
-      AsyncStorage.getItem("docTrackerPin").then((savedPin) => {
-        if (pinInput === savedPin) {
+    } else if (phase === "verify" || phase === "locked") {
+      setPinLoading(true);
+      try {
+        const res = await apiVerifyPin(pinInput, token);
+        if (res.verified) {
+          const updatedUser = { ...user, pin_verified: true };
+          setUser(updatedUser);
+          await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
           setPhase("unlocked");
           setPinInput("");
           setWrongAttempts(0);
-        } else {
-          const attempts = wrongAttempts + 1;
-          setWrongAttempts(attempts);
-          setPinInput("");
-          if (attempts >= 3) {
-            setIsLocked(true);
-            setLockedTimer(30);
-            Alert.alert(lang === "hi" ? "Locked!" : "Locked!", lang === "hi" ? "3 galat attempts. 30 second wait karein." : "3 wrong attempts. Wait 30 seconds.");
-          } else {
-            Alert.alert(lang === "hi" ? "Galat PIN" : "Wrong PIN", lang === "hi" ? `${3 - attempts} baar aur try kar sakte hain` : `${3 - attempts} attempts remaining`);
-          }
         }
-      });
+      } catch (e) {
+        const attempts = wrongAttempts + 1;
+        setWrongAttempts(attempts);
+        setPinInput("");
+        if (attempts >= 5) {
+          setIsLocked(true);
+          setLockedTimer(60);
+          Alert.alert(lang === "hi" ? "Locked!" : "Locked!", lang === "hi" ? "5 galat attempts. 60 second wait karein." : "5 wrong attempts. Wait 60 seconds.");
+        } else {
+          Alert.alert(lang === "hi" ? "Galat PIN" : "Wrong PIN", lang === "hi" ? `${5 - attempts} baar aur try kar sakte hain` : `${5 - attempts} attempts remaining`);
+        }
+      } finally {
+        setPinLoading(false);
+      }
       setTimeout(() => pinInputRef.current?.focus(), 200);
     }
+  };
+
+  const handleConfirmPinSeen = () => {
+    setPinInput("");
+    setPhase("verify");
+    setTimeout(() => pinInputRef.current?.focus(), 200);
   };
 
   const handleResetPin = () => {
@@ -329,11 +345,12 @@ export default function DocumentTracker({ navigation }) {
           text: lang === "hi" ? "Haan" : "Yes",
           style: "destructive",
           onPress: async () => {
-            await AsyncStorage.removeItem("docTrackerPin");
+            const updatedUser = { ...user, verification_pin: null, pin_verified: false };
+            setUser(updatedUser);
+            await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
             setPhase("setup");
             setPinInput("");
-            setConfirmPin("");
-            setIsConfirmStep(false);
+            setGeneratedPin("");
             setWrongAttempts(0);
             setIsLocked(false);
           },
@@ -426,6 +443,39 @@ export default function DocumentTracker({ navigation }) {
     saveDocs(updated);
   };
 
+  const processImage = async (docId, action) => {
+    const doc = documents.find((d) => d.id === docId);
+    if (!doc?.fields?.photo) return;
+
+    try {
+      let result;
+      if (action === "blur") {
+        result = await ImageManipulator.manipulateAsync(
+          doc.fields.photo,
+          [{ blur: 0.8 }],
+          { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG }
+        );
+      } else if (action === "sharpen") {
+        result = await ImageManipulator.manipulateAsync(
+          doc.fields.photo,
+          [{ resize: { width: 1200 } }],
+          { compress: 0.9, format: ImageManipulator.SaveFormat.JPEG }
+        );
+      } else if (action === "brighten") {
+        result = await ImageManipulator.manipulateAsync(
+          doc.fields.photo,
+          [],
+          { compress: 0.85, format: ImageManipulator.SaveFormat.JPEG }
+        );
+      }
+      if (result?.uri) {
+        updateDocPhoto(docId, result.uri);
+      }
+    } catch (e) {
+      Alert.alert(lang === "hi" ? "Truti" : "Error", lang === "hi" ? "Image process nahi ho payi" : "Could not process image");
+    }
+  };
+
   const getDocStatus = (doc) => {
     const expiry = doc.fields?.expiry;
     if (!expiry) return { label: "Active", color: "#4CAF50" };
@@ -445,20 +495,80 @@ export default function DocumentTracker({ navigation }) {
   if (phase === "setup") {
     return (
       <View style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center", padding: 30 }]}>
-        <Ionicons name="shield-checkmark" size={80} color={colors.primary} />
+        <Ionicons name="shield-checkmark" size={80} color={colors.navyBlue} />
         <Text style={[styles.headerTitle, { color: colors.text, marginTop: 20, textAlign: "center" }]}>
-          {lang === "hi" ? "Document Security Setup" : "Document Security Setup"}
+          {lang === "hi" ? "Document Verification PIN" : "Document Verification PIN"}
         </Text>
         <Text style={[styles.headerSub, { color: colors.textSecondary, marginTop: 10, textAlign: "center", marginBottom: 30 }]}>
-          {isConfirmStep
-            ? (lang === "hi" ? "PIN dobara daalein confirm karein" : "Re-enter PIN to confirm")
-            : (lang === "hi" ? "4-digit PIN set karein documents ke liye" : "Set a 4-digit PIN for documents")}
+          {lang === "hi"
+            ? "Documents verify karne ke liye ek unique PIN generate karein"
+            : "Generate a unique PIN to verify your documents"}
+        </Text>
+        <TouchableOpacity
+          style={{ backgroundColor: colors.navyBlue, paddingVertical: 14, paddingHorizontal: 40, borderRadius: 25, opacity: pinLoading ? 0.6 : 1 }}
+          onPress={handlePinSubmit}
+          activeOpacity={0.7}
+          disabled={pinLoading}
+        >
+          {pinLoading ? (
+            <ActivityIndicator color="#FFF" />
+          ) : (
+            <Text style={{ color: "#FFF", fontSize: 16, fontWeight: "bold" }}>{lang === "hi" ? "PIN Generate Karein" : "Generate PIN"}</Text>
+          )}
+        </TouchableOpacity>
+        <TouchableOpacity style={{ marginTop: 24 }} onPress={() => navigation.goBack()}>
+          <Text style={{ color: colors.navyBlue, fontSize: 14 }}>{lang === "hi" ? "Wapas Jayein" : "Go Back"}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (phase === "show-pin") {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center", padding: 30 }]}>
+        <Ionicons name="key" size={80} color="#FF9800" />
+        <Text style={[styles.headerTitle, { color: colors.text, marginTop: 20, textAlign: "center" }]}>
+          {lang === "hi" ? "Aapka Unique PIN" : "Your Unique PIN"}
+        </Text>
+        <Text style={[styles.headerSub, { color: colors.textSecondary, marginTop: 10, textAlign: "center", marginBottom: 20 }]}>
+          {lang === "hi"
+            ? "Yeh PIN yaad rakhein — document verify karte waqt chahiye"
+            : "Note this PIN — you'll need it to verify documents"}
+        </Text>
+        <View style={{ backgroundColor: colors.card, paddingVertical: 20, paddingHorizontal: 40, borderRadius: 16, borderWidth: 2, borderColor: "#FF9800" }}>
+          <Text style={{ fontSize: 36, fontWeight: "bold", color: colors.text, letterSpacing: 12, textAlign: "center" }}>
+            {generatedPin}
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={{ marginTop: 30, backgroundColor: colors.navyBlue, paddingVertical: 14, paddingHorizontal: 40, borderRadius: 25 }}
+          onPress={handleConfirmPinSeen}
+          activeOpacity={0.7}
+        >
+          <Text style={{ color: "#FFF", fontSize: 16, fontWeight: "bold" }}>{lang === "hi" ? "Yaad Kar Liya — Aage Badhein" : "Noted — Continue"}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={{ marginTop: 24 }} onPress={() => navigation.goBack()}>
+          <Text style={{ color: colors.navyBlue, fontSize: 14 }}>{lang === "hi" ? "Wapas Jayein" : "Go Back"}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (phase === "verify" || (phase === "locked" && !isLocked)) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center", padding: 30 }]}>
+        <Ionicons name={isLocked ? "lock-closed" : "lock-open"} size={80} color={isLocked ? "#F44336" : colors.navyBlue} />
+        <Text style={[styles.headerTitle, { color: colors.text, marginTop: 20, textAlign: "center" }]}>
+          {lang === "hi" ? "PIN Daalein" : "Enter PIN"}
+        </Text>
+        <Text style={[styles.headerSub, { color: colors.textSecondary, marginTop: 10, textAlign: "center", marginBottom: 30 }]}>
+          {lang === "hi" ? "6-digit PIN daalein documents unlock karne ke liye" : "Enter 6-digit PIN to unlock documents"}
         </Text>
         <TextInput
           ref={pinInputRef}
-          style={{ width: 200, height: 50, borderWidth: 2, borderColor: colors.primary, borderRadius: 12, textAlign: "center", fontSize: 24, fontWeight: "bold", color: colors.text, backgroundColor: colors.card, letterSpacing: 8 }}
+          style={{ width: 220, height: 55, borderWidth: 2, borderColor: colors.navyBlue, borderRadius: 12, textAlign: "center", fontSize: 28, fontWeight: "bold", color: colors.text, backgroundColor: colors.card, letterSpacing: 10 }}
           keyboardType="number-pad"
-          maxLength={4}
+          maxLength={6}
           secureTextEntry
           value={pinInput}
           onChangeText={setPinInput}
@@ -467,63 +577,20 @@ export default function DocumentTracker({ navigation }) {
           placeholderTextColor={colors.textMuted}
         />
         <TouchableOpacity
-          style={{ marginTop: 20, backgroundColor: colors.primary, paddingVertical: 12, paddingHorizontal: 40, borderRadius: 25 }}
+          style={{ marginTop: 20, backgroundColor: colors.navyBlue, paddingVertical: 12, paddingHorizontal: 40, borderRadius: 25, opacity: pinLoading ? 0.6 : 1 }}
           onPress={handlePinSubmit}
           activeOpacity={0.7}
+          disabled={pinLoading}
         >
-          <Text style={{ color: "#FFF", fontSize: 16, fontWeight: "bold" }}>{lang === "hi" ? "Aage Badhein" : "Continue"}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={{ marginTop: 24 }} onPress={() => navigation.goBack()}>
-          <Text style={{ color: colors.primary, fontSize: 14 }}>{lang === "hi" ? "Wapas Jayein" : "Go Back"}</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
-  if (phase === "locked") {
-    return (
-      <View style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center", padding: 30 }]}>
-        <Ionicons name={isLocked ? "lock-closed" : "lock-open"} size={80} color={isLocked ? "#F44336" : colors.primary} />
-        <Text style={[styles.headerTitle, { color: colors.text, marginTop: 20, textAlign: "center" }]}>
-          {isLocked
-            ? (lang === "hi" ? "Locked!" : "Locked!")
-            : (lang === "hi" ? "Documents Locked" : "Documents Locked")}
-        </Text>
-        <Text style={[styles.headerSub, { color: colors.textSecondary, marginTop: 10, textAlign: "center", marginBottom: 30 }]}>
-          {isLocked
-            ? (lang === "hi" ? `${lockedTimer} second wait karein...` : `Wait ${lockedTimer} seconds...`)
-            : (lang === "hi" ? "4-digit PIN daalein" : "Enter 4-digit PIN")}
-        </Text>
-
-        {!isLocked && (
-          <TextInput
-            ref={pinInputRef}
-            style={{ width: 200, height: 50, borderWidth: 2, borderColor: colors.primary, borderRadius: 12, textAlign: "center", fontSize: 24, fontWeight: "bold", color: colors.text, backgroundColor: colors.card, letterSpacing: 8 }}
-            keyboardType="number-pad"
-            maxLength={4}
-            secureTextEntry
-            value={pinInput}
-            onChangeText={setPinInput}
-            onSubmitEditing={handlePinSubmit}
-            placeholder={lang === "hi" ? "PIN daalein" : "Enter PIN"}
-            placeholderTextColor={colors.textMuted}
-          />
-        )}
-        {isLocked && <Text style={{ fontSize: 48, fontWeight: "bold", color: "#F44336" }}>{lockedTimer}s</Text>}
-
-        {!isLocked && (
-          <TouchableOpacity
-            style={{ marginTop: 20, backgroundColor: colors.primary, paddingVertical: 12, paddingHorizontal: 40, borderRadius: 25 }}
-            onPress={handlePinSubmit}
-            activeOpacity={0.7}
-          >
+          {pinLoading ? (
+            <ActivityIndicator color="#FFF" />
+          ) : (
             <Text style={{ color: "#FFF", fontSize: 16, fontWeight: "bold" }}>{lang === "hi" ? "Unlock" : "Unlock"}</Text>
-          </TouchableOpacity>
-        )}
-
+          )}
+        </TouchableOpacity>
         <View style={{ flexDirection: "row", gap: 24, marginTop: 24 }}>
           <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Text style={{ color: colors.primary, fontSize: 14 }}>{lang === "hi" ? "Wapas" : "Back"}</Text>
+            <Text style={{ color: colors.navyBlue, fontSize: 14 }}>{lang === "hi" ? "Wapas" : "Back"}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={handleResetPin}>
             <Text style={{ color: "#F44336", fontSize: 14 }}>{lang === "hi" ? "PIN Bhool Gaya?" : "Forgot PIN?"}</Text>
@@ -533,9 +600,32 @@ export default function DocumentTracker({ navigation }) {
     );
   }
 
+  if (phase === "locked" && isLocked) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center", padding: 30 }]}>
+        <Ionicons name="lock-closed" size={80} color="#F44336" />
+        <Text style={[styles.headerTitle, { color: colors.text, marginTop: 20, textAlign: "center" }]}>
+          {lang === "hi" ? "Locked!" : "Locked!"}
+        </Text>
+        <Text style={[styles.headerSub, { color: colors.textSecondary, marginTop: 10, textAlign: "center", marginBottom: 30 }]}>
+          {lang === "hi" ? `${lockedTimer} second wait karein...` : `Wait ${lockedTimer} seconds...`}
+        </Text>
+        <Text style={{ fontSize: 48, fontWeight: "bold", color: "#F44336" }}>{lockedTimer}s</Text>
+        <TouchableOpacity style={{ marginTop: 24 }} onPress={() => navigation.goBack()}>
+          <Text style={{ color: colors.navyBlue, fontSize: 14 }}>{lang === "hi" ? "Wapas Jayein" : "Go Back"}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <LinearGradient colors={["#667eea", "#764ba2"]} style={styles.header}>
+      <LinearGradient colors={[colors.headerGradientStart, colors.headerGradientEnd]} style={styles.header}>
+        <View style={styles.tricolorStrip}>
+          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+        </View>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color="#FFF" />
         </TouchableOpacity>
@@ -621,21 +711,37 @@ export default function DocumentTracker({ navigation }) {
                     {doc.fields?.photo ? (
                       <View style={{ alignItems: "center", gap: 8 }}>
                         <Image source={{ uri: doc.fields.photo }} style={{ width: 120, height: 150, borderRadius: 8, borderWidth: 2, borderColor: colors.border }} resizeMode="cover" />
-                        <TouchableOpacity
-                          style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.primary + "15", paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8 }}
-                          onPress={() => handlePickPhoto(doc.id)}
-                        >
-                          <Ionicons name="camera" size={14} color={colors.primary} />
-                          <Text style={{ color: colors.primary, fontSize: 12, fontWeight: "600" }}>{lang === "hi" ? "Photo Badlein" : "Change Photo"}</Text>
-                        </TouchableOpacity>
+                        <View style={{ flexDirection: "row", gap: 6 }}>
+                          <TouchableOpacity
+                            style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.navyBlue + "15", paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8 }}
+                            onPress={() => handlePickPhoto(doc.id)}
+                          >
+                            <Ionicons name="camera" size={12} color={colors.navyBlue} />
+                            <Text style={{ color: colors.navyBlue, fontSize: 11, fontWeight: "600" }}>{lang === "hi" ? "Badlein" : "Change"}</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#FF980015", paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8 }}
+                            onPress={() => processImage(doc.id, "blur")}
+                          >
+                            <Ionicons name="water" size={12} color="#FF9800" />
+                            <Text style={{ color: "#FF9800", fontSize: 11, fontWeight: "600" }}>{lang === "hi" ? "Blur" : "Blur"}</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#4CAF5015", paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8 }}
+                            onPress={() => processImage(doc.id, "sharpen")}
+                          >
+                            <Ionicons name="flash" size={12} color="#4CAF50" />
+                            <Text style={{ color: "#4CAF50", fontSize: 11, fontWeight: "600" }}>{lang === "hi" ? "Sharpen" : "Sharpen"}</Text>
+                          </TouchableOpacity>
+                        </View>
                       </View>
                     ) : (
                       <TouchableOpacity
-                        style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: colors.primary + "10", borderWidth: 1.5, borderColor: colors.primary + "40", borderStyle: "dashed", paddingVertical: 16, borderRadius: 10 }}
+                        style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: colors.navyBlue + "10", borderWidth: 1.5, borderColor: colors.navyBlue + "40", borderStyle: "dashed", paddingVertical: 16, borderRadius: 10 }}
                         onPress={() => handlePickPhoto(doc.id)}
                       >
-                        <Ionicons name="camera-outline" size={24} color={colors.primary} />
-                        <Text style={{ color: colors.primary, fontSize: 13, fontWeight: "600" }}>{lang === "hi" ? "Photo Add / Capture Karein" : "Add / Capture Photo"}</Text>
+                        <Ionicons name="camera-outline" size={24} color={colors.navyBlue} />
+                        <Text style={{ color: colors.navyBlue, fontSize: 13, fontWeight: "600" }}>{lang === "hi" ? "Photo Add / Capture Karein" : "Add / Capture Photo"}</Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -666,7 +772,7 @@ export default function DocumentTracker({ navigation }) {
               >
                 <Ionicons name={dt.icon} size={18} color={dt.color} />
                 <Text style={[styles.missingText, { color: colors.textSecondary }]}>{lang === "hi" ? dt.titleHi : dt.titleEn}</Text>
-                <Ionicons name="add-circle" size={20} color={colors.primary} />
+                <Ionicons name="add-circle" size={20} color={colors.navyBlue} />
               </TouchableOpacity>
             ))}
           </View>
@@ -674,7 +780,7 @@ export default function DocumentTracker({ navigation }) {
       </ScrollView>
 
       <TouchableOpacity style={styles.fab} onPress={() => setShowAddModal(true)} activeOpacity={0.8}>
-        <LinearGradient colors={[colors.primary, colors.primaryLight]} style={styles.fabGradient}>
+        <LinearGradient colors={[colors.headerGradientStart, colors.headerGradientEnd]} style={styles.fabGradient}>
           <Ionicons name="add" size={28} color="#FFF" />
         </LinearGradient>
       </TouchableOpacity>
@@ -696,11 +802,11 @@ export default function DocumentTracker({ navigation }) {
                 {DOC_TYPES.map((dt) => (
                   <TouchableOpacity
                     key={dt.key}
-                    style={[styles.docTypeBtn, selectedDocType?.key === dt.key && { borderColor: colors.primary, backgroundColor: colors.primary + "15" }]}
+                    style={[styles.docTypeBtn, selectedDocType?.key === dt.key && { borderColor: colors.navyBlue, backgroundColor: colors.navyBlue + "15" }]}
                     onPress={() => { setSelectedDocType(dt); setDocFields({}); }}
                   >
-                    <Ionicons name={dt.icon} size={20} color={selectedDocType?.key === dt.key ? colors.primary : colors.textMuted} />
-                    <Text style={[styles.docTypeText, { color: selectedDocType?.key === dt.key ? colors.primary : colors.textSecondary }]}>
+                    <Ionicons name={dt.icon} size={20} color={selectedDocType?.key === dt.key ? colors.navyBlue : colors.textMuted} />
+                    <Text style={[styles.docTypeText, { color: selectedDocType?.key === dt.key ? colors.navyBlue : colors.textSecondary }]}>
                       {lang === "hi" ? dt.titleHi : dt.titleEn}
                     </Text>
                   </TouchableOpacity>
@@ -738,7 +844,7 @@ export default function DocumentTracker({ navigation }) {
               )}
 
               <TouchableOpacity style={styles.addBtn} onPress={addDocument} activeOpacity={0.8}>
-                <LinearGradient colors={[colors.primary, colors.primaryLight]} style={styles.addBtnGradient}>
+                <LinearGradient colors={[colors.headerGradientStart, colors.headerGradientEnd]} style={styles.addBtnGradient}>
                   <Text style={styles.addBtnText}>{lang === "hi" ? "Add Karein" : "Add Document"}</Text>
                 </LinearGradient>
               </TouchableOpacity>
@@ -915,6 +1021,8 @@ export default function DocumentTracker({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingTop: 50, paddingBottom: 20, paddingHorizontal: 20 },
+  tricolorStrip: { flexDirection: "row", height: 4 },
+  stripPart: { flex: 1 },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center", marginBottom: 10 },
   headerTitle: { fontSize: 24, fontWeight: "bold", color: "#FFF" },
   headerSub: { fontSize: 14, color: "rgba(255,255,255,0.7)", marginTop: 4 },

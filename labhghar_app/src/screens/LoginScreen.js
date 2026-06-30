@@ -20,7 +20,7 @@ import CustomAlert from "../components/CustomAlert";
 
 export default function LoginScreen({ navigation }) {
   const { colors } = useContext(ThemeContext);
-  const { t } = useContext(LanguageContext);
+  const { t, lang } = useContext(LanguageContext);
   const { login } = useContext(AuthContext);
 
   const [email, setEmail] = useState("");
@@ -28,7 +28,6 @@ export default function LoginScreen({ navigation }) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Naya state variable: login/signup errors ko web/mobile par visual modal ke roop mein dikhane ke liye
   const [alertConfig, setAlertConfig] = useState({
     visible: false,
     title: "",
@@ -36,14 +35,8 @@ export default function LoginScreen({ navigation }) {
     type: "error",
   });
 
-  // Naya helper function: Purane Alert.alert ko replace karke CustomAlert show karne ke liye
   const showAlert = (title, message, type = "error") => {
-    setAlertConfig({
-      visible: true,
-      title,
-      message,
-      type,
-    });
+    setAlertConfig({ visible: true, title, message, type });
   };
 
   const handleLogin = async () => {
@@ -64,7 +57,6 @@ export default function LoginScreen({ navigation }) {
     setLoading(true);
     try {
       await login(email.trim().toLowerCase(), password);
-      navigation.replace("Profile");
     } catch (err) {
       showAlert(
         t.login + " Failed",
@@ -77,7 +69,7 @@ export default function LoginScreen({ navigation }) {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="light-content" backgroundColor={colors.navyBlue} />
 
       <CustomAlert
         visible={alertConfig.visible}
@@ -87,12 +79,18 @@ export default function LoginScreen({ navigation }) {
         onClose={() => setAlertConfig({ ...alertConfig, visible: false })}
       />
 
+      {/* Government-style Header */}
       <LinearGradient
-        colors={[colors.primary, colors.primaryLight]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+        colors={[colors.headerGradientStart, colors.headerGradientEnd]}
         style={styles.header}
       >
+        {/* Tricolor Strip */}
+        <View style={styles.tricolorStrip}>
+          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+        </View>
+
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
@@ -101,11 +99,11 @@ export default function LoginScreen({ navigation }) {
         </TouchableOpacity>
 
         <View style={styles.headerContent}>
-          <View style={styles.logoCircle}>
-            <Ionicons name="person-circle" size={50} color="#FFFFFF" />
+          <View style={[styles.emblemCircle, { backgroundColor: colors.saffron }]}>
+            <Ionicons name="person-circle" size={40} color="#FFFFFF" />
           </View>
           <Text style={styles.headerTitle}>{t.login}</Text>
-          <Text style={styles.headerSubtitle}>{t.appName}</Text>
+          <Text style={styles.headerSubtitle}>{t.appName || "LabhGhar"}</Text>
         </View>
       </LinearGradient>
 
@@ -117,19 +115,28 @@ export default function LoginScreen({ navigation }) {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={[styles.formCard, { backgroundColor: colors.card }]}>
+          {/* Trust Indicator */}
+          <View style={[styles.trustBanner, { backgroundColor: colors.green + "15", borderColor: colors.green + "30" }]}>
+            <Ionicons name="shield-checkmark" size={18} color={colors.green} />
+            <Text style={[styles.trustText, { color: colors.green }]}>
+              {t.welcome || (lang === "hi" ? "सुरक्षित लॉगिन" : "Secure Login")}
+            </Text>
+          </View>
+
+          <View style={[styles.formCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.formTitle, { color: colors.text }]}>
-              {t.welcome}
+              {t.welcome || (lang === "hi" ? "अपने खाते में लॉगिन करें" : "Login to your account")}
             </Text>
             <Text style={[styles.formSubtitle, { color: colors.textSecondary }]}>
               {t.description}
             </Text>
 
+            <Text style={[styles.label, { color: colors.text }]}>{t.email || "Email"}</Text>
             <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
               <Ionicons name="mail-outline" size={20} color={colors.textMuted} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder={t.email}
+                placeholder={t.email || "Email address"}
                 placeholderTextColor={colors.textMuted}
                 value={email}
                 onChangeText={setEmail}
@@ -139,11 +146,12 @@ export default function LoginScreen({ navigation }) {
               />
             </View>
 
+            <Text style={[styles.label, { color: colors.text }]}>{t.password || "Password"}</Text>
             <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
               <Ionicons name="lock-closed-outline" size={20} color={colors.textMuted} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder={t.password}
+                placeholder={t.password || "Password"}
                 placeholderTextColor={colors.textMuted}
                 value={password}
                 onChangeText={setPassword}
@@ -159,34 +167,27 @@ export default function LoginScreen({ navigation }) {
             </View>
 
             <TouchableOpacity
-              style={[styles.loginButton, { opacity: loading ? 0.7 : 1 }]}
+              style={[styles.loginButton, { backgroundColor: colors.navyBlue, opacity: loading ? 0.7 : 1 }]}
               onPress={handleLogin}
               disabled={loading}
               activeOpacity={0.8}
             >
-              <LinearGradient
-                colors={[colors.primary, colors.primaryLight]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.loginButtonGradient}
-              >
-                {loading ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Text style={styles.loginButtonText}>{t.login}</Text>
-                    <Ionicons name="log-in-outline" size={20} color="#FFFFFF" />
-                  </>
-                )}
-              </LinearGradient>
+              {loading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Ionicons name="log-in-outline" size={20} color="#FFFFFF" />
+                  <Text style={styles.loginButtonText}>{t.login}</Text>
+                </>
+              )}
             </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.forgotLink}
               onPress={() => navigation.navigate("ForgotPassword")}
             >
-              <Text style={[styles.forgotText, { color: colors.primary }]}>
-                {t.forgotPassword}
+              <Text style={[styles.forgotText, { color: colors.navyBlue }]}>
+                {t.forgotPassword || "Forgot Password?"}
               </Text>
             </TouchableOpacity>
           </View>
@@ -196,10 +197,10 @@ export default function LoginScreen({ navigation }) {
             onPress={() => navigation.navigate("Signup")}
           >
             <Text style={[styles.signupText, { color: colors.textSecondary }]}>
-              {t.noAccount}
+              {t.noAccount || "Don't have an account?"}
             </Text>
-            <Text style={[styles.signupHighlight, { color: colors.primary }]}>
-              {" "}{t.signup}
+            <Text style={[styles.signupHighlight, { color: colors.navyBlue }]}>
+              {" "}{t.signup || "Sign Up"}
             </Text>
           </TouchableOpacity>
 
@@ -213,23 +214,20 @@ export default function LoginScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  flex: {
-    flex: 1,
-  },
+  container: { flex: 1 },
+  flex: { flex: 1 },
+
+  // Government Header
   header: {
-    paddingTop: 50,
-    paddingBottom: 40,
+    paddingBottom: 30,
     paddingHorizontal: 24,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
   },
+  tricolorStrip: { flexDirection: "row", height: 4 },
+  stripPart: { flex: 1 },
   backButton: {
     position: "absolute",
-    top: 48,
-    left: 20,
+    top: 20,
+    left: 16,
     width: 40,
     height: 40,
     borderRadius: 20,
@@ -241,11 +239,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 20,
   },
-  logoCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "rgba(255,255,255,0.15)",
+  emblemCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 12,
@@ -256,75 +253,89 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
   headerSubtitle: {
-    fontSize: 15,
-    color: "rgba(255,255,255,0.8)",
+    fontSize: 14,
+    color: "rgba(255,255,255,0.7)",
     marginTop: 4,
   },
+
+  // Trust Banner
+  trustBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 16,
+  },
+  trustText: { fontSize: 13, fontWeight: "600" },
+
+  // Form
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 20,
-    paddingTop: 24,
+    paddingTop: 20,
     paddingBottom: 30,
   },
   formCard: {
-    borderRadius: 14,
+    borderRadius: 12,
     padding: 24,
-    elevation: 3,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+    borderWidth: 1,
+    elevation: 2,
   },
   formTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: "bold",
     textAlign: "center",
     marginBottom: 6,
   },
   formSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     textAlign: "center",
     marginBottom: 24,
-    lineHeight: 20,
+    lineHeight: 18,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: "600",
+    marginBottom: 6,
   },
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 10,
     paddingHorizontal: 14,
     marginBottom: 16,
-    height: 52,
+    height: 50,
   },
   input: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 14,
     marginLeft: 10,
   },
   loginButton: {
-    borderRadius: 14,
-    overflow: "hidden",
-    marginTop: 8,
-    elevation: 3,
-  },
-  loginButtonGradient: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 16,
-    gap: 10,
+    paddingVertical: 14,
+    borderRadius: 10,
+    gap: 8,
+    marginTop: 8,
+    elevation: 3,
   },
   loginButtonText: {
     color: "#FFFFFF",
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "bold",
   },
   forgotLink: {
     alignItems: "center",
-    marginTop: 14,
+    marginTop: 16,
   },
   forgotText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
   },
   signupLink: {
@@ -332,16 +343,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 24,
   },
-  signupText: {
-    fontSize: 15,
-  },
-  signupHighlight: {
-    fontSize: 15,
-    fontWeight: "bold",
-  },
-  version: {
-    fontSize: 13,
-    textAlign: "center",
-    marginTop: 40,
-  },
+  signupText: { fontSize: 14 },
+  signupHighlight: { fontSize: 14, fontWeight: "bold" },
+  version: { fontSize: 12, textAlign: "center", marginTop: 40 },
 });

@@ -60,7 +60,7 @@ const INDIAN_STATES = [
 
 export default function SignupScreen({ navigation }) {
   const { colors } = useContext(ThemeContext);
-  const { t } = useContext(LanguageContext);
+  const { t, lang } = useContext(LanguageContext);
   const { signup } = useContext(AuthContext);
 
   const [name, setName] = useState("");
@@ -77,7 +77,6 @@ export default function SignupScreen({ navigation }) {
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [showStateModal, setShowStateModal] = useState(false);
 
-  // Naya state variable: signup screen par errors ko visible modal popup ke roop mein dikhane ke liye
   const [alertConfig, setAlertConfig] = useState({
     visible: false,
     title: "",
@@ -85,14 +84,8 @@ export default function SignupScreen({ navigation }) {
     type: "error",
   });
 
-  // Naya helper function: Purane Alert.alert ko replace karke CustomAlert show karne ke liye
   const showAlert = (title, message, type = "error") => {
-    setAlertConfig({
-      visible: true,
-      title,
-      message,
-      type,
-    });
+    setAlertConfig({ visible: true, title, message, type });
   };
 
   const validate = () => {
@@ -158,7 +151,6 @@ export default function SignupScreen({ navigation }) {
         payload.phone = phone.trim();
       }
       await signup(payload);
-      navigation.replace("Profile");
     } catch (err) {
       showAlert(
         t.signup + " Failed",
@@ -174,8 +166,8 @@ export default function SignupScreen({ navigation }) {
       style={[
         styles.modalItem,
         {
-          backgroundColor: category === item ? colors.primary : colors.card,
-          borderColor: colors.border,
+          backgroundColor: category === item ? colors.navyBlue : colors.card,
+          borderColor: category === item ? colors.navyBlue : colors.border,
         },
       ]}
       onPress={() => {
@@ -202,8 +194,8 @@ export default function SignupScreen({ navigation }) {
       style={[
         styles.modalItem,
         {
-          backgroundColor: state === item.key ? colors.primary : colors.card,
-          borderColor: colors.border,
+          backgroundColor: state === item.key ? colors.navyBlue : colors.card,
+          borderColor: state === item.key ? colors.navyBlue : colors.border,
         },
       ]}
       onPress={() => {
@@ -227,7 +219,7 @@ export default function SignupScreen({ navigation }) {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="light-content" backgroundColor={colors.navyBlue} />
 
       <CustomAlert
         visible={alertConfig.visible}
@@ -237,12 +229,17 @@ export default function SignupScreen({ navigation }) {
         onClose={() => setAlertConfig({ ...alertConfig, visible: false })}
       />
 
+      {/* Government-style Header */}
       <LinearGradient
-        colors={[colors.primary, colors.primaryLight]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+        colors={[colors.headerGradientStart, colors.headerGradientEnd]}
         style={styles.header}
       >
+        <View style={styles.tricolorStrip}>
+          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+        </View>
+
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
@@ -251,11 +248,11 @@ export default function SignupScreen({ navigation }) {
         </TouchableOpacity>
 
         <View style={styles.headerContent}>
-          <View style={styles.logoCircle}>
-            <Ionicons name="person-add" size={44} color="#FFFFFF" />
+          <View style={[styles.emblemCircle, { backgroundColor: colors.saffron }]}>
+            <Ionicons name="person-add" size={36} color="#FFFFFF" />
           </View>
-          <Text style={styles.headerTitle}>{t.signup}</Text>
-          <Text style={styles.headerSubtitle}>{t.appName}</Text>
+          <Text style={styles.headerTitle}>{t.signup || "Registration"}</Text>
+          <Text style={styles.headerSubtitle}>{t.appName || "LabhGhar"}</Text>
         </View>
       </LinearGradient>
 
@@ -267,20 +264,28 @@ export default function SignupScreen({ navigation }) {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={[styles.formCard, { backgroundColor: colors.card }]}>
+          {/* Trust Indicator */}
+          <View style={[styles.trustBanner, { backgroundColor: colors.green + "15", borderColor: colors.green + "30" }]}>
+            <Ionicons name="shield-checkmark" size={18} color={colors.green} />
+            <Text style={[styles.trustText, { color: colors.green }]}>
+              {lang === "hi" ? "आपका डेटा सुरक्षित है" : "Your data is secure"}
+            </Text>
+          </View>
+
+          <View style={[styles.formCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.formTitle, { color: colors.text }]}>
-              {t.signup}
+              {t.signup || "Registration"}
             </Text>
             <Text style={[styles.formSubtitle, { color: colors.textSecondary }]}>
-              Apni jaankari bharein aur schemes dekhein
+              {lang === "hi" ? "अपनी जानकारी भरें और योजनाएं देखें" : "Fill your details and view schemes"}
             </Text>
 
-            <Text style={[styles.label, { color: colors.text }]}>{t.yourName}</Text>
+            <Text style={[styles.label, { color: colors.text }]}>{t.yourName || "Full Name"}</Text>
             <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
               <Ionicons name="person-outline" size={20} color={colors.textMuted} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder={t.namePlaceholder}
+                placeholder={t.namePlaceholder || "Enter your name"}
                 placeholderTextColor={colors.textMuted}
                 value={name}
                 onChangeText={setName}
@@ -288,7 +293,7 @@ export default function SignupScreen({ navigation }) {
               />
             </View>
 
-            <Text style={[styles.label, { color: colors.text }]}>{t.email}</Text>
+            <Text style={[styles.label, { color: colors.text }]}>{t.email || "Email"}</Text>
             <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
               <Ionicons name="mail-outline" size={20} color={colors.textMuted} />
               <TextInput
@@ -304,7 +309,7 @@ export default function SignupScreen({ navigation }) {
             </View>
 
             <Text style={[styles.label, { color: colors.text }]}>
-              {t.phone || "Phone"} <Text style={styles.optional}>({t.optional || "Optional"})</Text>
+              {t.phone || "Phone"} <Text style={[styles.optional, { color: colors.textMuted }]}>({t.optional || "Optional"})</Text>
             </Text>
             <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
               <Ionicons name="call-outline" size={20} color={colors.textMuted} />
@@ -319,12 +324,12 @@ export default function SignupScreen({ navigation }) {
               />
             </View>
 
-            <Text style={[styles.label, { color: colors.text }]}>{t.password}</Text>
+            <Text style={[styles.label, { color: colors.text }]}>{t.password || "Password"}</Text>
             <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
               <Ionicons name="lock-closed-outline" size={20} color={colors.textMuted} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder={t.password}
+                placeholder={t.password || "Password"}
                 placeholderTextColor={colors.textMuted}
                 value={password}
                 onChangeText={setPassword}
@@ -339,12 +344,12 @@ export default function SignupScreen({ navigation }) {
               </TouchableOpacity>
             </View>
 
-            <Text style={[styles.label, { color: colors.text }]}>{t.confirmPassword}</Text>
+            <Text style={[styles.label, { color: colors.text }]}>{t.confirmPassword || "Confirm Password"}</Text>
             <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
               <Ionicons name="lock-closed-outline" size={20} color={colors.textMuted} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder={t.confirmPassword}
+                placeholder={t.confirmPassword || "Confirm Password"}
                 placeholderTextColor={colors.textMuted}
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
@@ -359,7 +364,7 @@ export default function SignupScreen({ navigation }) {
               </TouchableOpacity>
             </View>
 
-            <Text style={[styles.label, { color: colors.text }]}>{t.selectCategory}</Text>
+            <Text style={[styles.label, { color: colors.text }]}>{t.selectCategory || "Category"}</Text>
             <TouchableOpacity
               style={[styles.pickerButton, { backgroundColor: colors.background, borderColor: colors.border }]}
               onPress={() => setShowCategoryModal(true)}
@@ -367,17 +372,17 @@ export default function SignupScreen({ navigation }) {
             >
               <Ionicons name="people-outline" size={20} color={colors.textMuted} />
               <Text style={[styles.pickerText, { color: category ? colors.text : colors.textMuted }]}>
-                {category || t.selectCategory}
+                {category || t.selectCategory || "Select Category"}
               </Text>
               <Ionicons name="chevron-down" size={20} color={colors.textMuted} />
             </TouchableOpacity>
 
-            <Text style={[styles.label, { color: colors.text }]}>{t.yourAge}</Text>
+            <Text style={[styles.label, { color: colors.text }]}>{t.yourAge || "Age"}</Text>
             <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
               <Ionicons name="calendar-outline" size={20} color={colors.textMuted} />
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder={t.agePlaceholder}
+                placeholder={t.agePlaceholder || "Enter age"}
                 placeholderTextColor={colors.textMuted}
                 value={age}
                 onChangeText={setAge}
@@ -386,7 +391,7 @@ export default function SignupScreen({ navigation }) {
               />
             </View>
 
-            <Text style={[styles.label, { color: colors.text }]}>{t.yourState}</Text>
+            <Text style={[styles.label, { color: colors.text }]}>{t.yourState || "State"}</Text>
             <TouchableOpacity
               style={[styles.pickerButton, { backgroundColor: colors.background, borderColor: colors.border }]}
               onPress={() => setShowStateModal(true)}
@@ -394,32 +399,25 @@ export default function SignupScreen({ navigation }) {
             >
               <Ionicons name="location-outline" size={20} color={colors.textMuted} />
               <Text style={[styles.pickerText, { color: state ? colors.text : colors.textMuted }]}>
-                {state ? (t.states[state] || state) : t.statePlaceholder}
+                {state ? (t.states[state] || state) : t.statePlaceholder || "Select State"}
               </Text>
               <Ionicons name="chevron-down" size={20} color={colors.textMuted} />
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.signupButton, { opacity: loading ? 0.7 : 1 }]}
+              style={[styles.signupButton, { backgroundColor: colors.navyBlue, opacity: loading ? 0.7 : 1 }]}
               onPress={handleSignup}
               disabled={loading}
               activeOpacity={0.8}
             >
-              <LinearGradient
-                colors={[colors.primary, colors.primaryLight]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.signupButtonGradient}
-              >
-                {loading ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Text style={styles.signupButtonText}>{t.signup}</Text>
-                    <Ionicons name="person-add-outline" size={20} color="#FFFFFF" />
-                  </>
-                )}
-              </LinearGradient>
+              {loading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Ionicons name="person-add-outline" size={20} color="#FFFFFF" />
+                  <Text style={styles.signupButtonText}>{t.signup || "Register"}</Text>
+                </>
+              )}
             </TouchableOpacity>
           </View>
 
@@ -428,10 +426,10 @@ export default function SignupScreen({ navigation }) {
             onPress={() => navigation.navigate("Login")}
           >
             <Text style={[styles.loginText, { color: colors.textSecondary }]}>
-              {t.alreadyAccount}
+              {t.alreadyAccount || "Already have an account?"}
             </Text>
-            <Text style={[styles.loginHighlight, { color: colors.primary }]}>
-              {" "}{t.login}
+            <Text style={[styles.loginHighlight, { color: colors.navyBlue }]}>
+              {" "}{t.login || "Login"}
             </Text>
           </TouchableOpacity>
 
@@ -441,6 +439,7 @@ export default function SignupScreen({ navigation }) {
         </ScrollView>
       </KeyboardAvoidingView>
 
+      {/* Category Modal */}
       <Modal
         visible={showCategoryModal}
         transparent
@@ -455,7 +454,7 @@ export default function SignupScreen({ navigation }) {
           <View style={[styles.modalContainer, { backgroundColor: colors.card }]}>
             <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
               <Text style={[styles.modalTitle, { color: colors.text }]}>
-                {t.selectCategory}
+                {t.selectCategory || "Select Category"}
               </Text>
               <TouchableOpacity onPress={() => setShowCategoryModal(false)}>
                 <Ionicons name="close" size={24} color={colors.textMuted} />
@@ -471,6 +470,7 @@ export default function SignupScreen({ navigation }) {
         </TouchableOpacity>
       </Modal>
 
+      {/* State Modal */}
       <Modal
         visible={showStateModal}
         transparent
@@ -485,7 +485,7 @@ export default function SignupScreen({ navigation }) {
           <View style={[styles.modalContainer, { backgroundColor: colors.card }]}>
             <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
               <Text style={[styles.modalTitle, { color: colors.text }]}>
-                {t.yourState}
+                {t.yourState || "Select State"}
               </Text>
               <TouchableOpacity onPress={() => setShowStateModal(false)}>
                 <Ionicons name="close" size={24} color={colors.textMuted} />
@@ -494,7 +494,7 @@ export default function SignupScreen({ navigation }) {
             <FlatList
               data={INDIAN_STATES}
               renderItem={renderStateItem}
-              keyExtractor={(item) => item}
+              keyExtractor={(item) => item.key}
               contentContainerStyle={styles.modalList}
             />
           </View>
@@ -505,23 +505,20 @@ export default function SignupScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  flex: {
-    flex: 1,
-  },
+  container: { flex: 1 },
+  flex: { flex: 1 },
+
+  // Government Header
   header: {
-    paddingTop: 50,
-    paddingBottom: 35,
+    paddingBottom: 30,
     paddingHorizontal: 24,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
   },
+  tricolorStrip: { flexDirection: "row", height: 4 },
+  stripPart: { flex: 1 },
   backButton: {
     position: "absolute",
-    top: 48,
-    left: 20,
+    top: 20,
+    left: 16,
     width: 40,
     height: 40,
     borderRadius: 20,
@@ -533,11 +530,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 20,
   },
-  logoCircle: {
-    width: 75,
-    height: 75,
-    borderRadius: 38,
-    backgroundColor: "rgba(255,255,255,0.15)",
+  emblemCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 10,
@@ -548,45 +544,57 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
   headerSubtitle: {
-    fontSize: 15,
-    color: "rgba(255,255,255,0.8)",
+    fontSize: 14,
+    color: "rgba(255,255,255,0.7)",
     marginTop: 4,
   },
+
+  // Trust Banner
+  trustBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 16,
+  },
+  trustText: { fontSize: 13, fontWeight: "600" },
+
+  // Form
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 20,
-    paddingTop: 24,
+    paddingTop: 20,
     paddingBottom: 30,
   },
   formCard: {
-    borderRadius: 14,
+    borderRadius: 12,
     padding: 24,
-    elevation: 3,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+    borderWidth: 1,
+    elevation: 2,
   },
   formTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: "bold",
     textAlign: "center",
     marginBottom: 4,
   },
   formSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     textAlign: "center",
     marginBottom: 24,
-    lineHeight: 20,
+    lineHeight: 18,
   },
   label: {
-    fontSize: 15,
-    fontWeight: "bold",
-    marginBottom: 8,
+    fontSize: 13,
+    fontWeight: "600",
+    marginBottom: 6,
     marginTop: 4,
   },
   optional: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "normal",
     fontStyle: "italic",
   },
@@ -594,46 +602,43 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 10,
     paddingHorizontal: 14,
-    marginBottom: 16,
-    height: 52,
+    marginBottom: 14,
+    height: 50,
   },
   input: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 14,
     marginLeft: 10,
   },
   pickerButton: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 10,
     paddingHorizontal: 14,
-    marginBottom: 16,
-    height: 52,
+    marginBottom: 14,
+    height: 50,
   },
   pickerText: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 14,
     marginLeft: 10,
   },
   signupButton: {
-    borderRadius: 14,
-    overflow: "hidden",
-    marginTop: 8,
-    elevation: 3,
-  },
-  signupButtonGradient: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 16,
-    gap: 10,
+    paddingVertical: 14,
+    borderRadius: 10,
+    gap: 8,
+    marginTop: 8,
+    elevation: 3,
   },
   signupButtonText: {
     color: "#FFFFFF",
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "bold",
   },
   loginLink: {
@@ -641,18 +646,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 24,
   },
-  loginText: {
-    fontSize: 15,
-  },
-  loginHighlight: {
-    fontSize: 15,
-    fontWeight: "bold",
-  },
-  version: {
-    fontSize: 13,
-    textAlign: "center",
-    marginTop: 40,
-  },
+  loginText: { fontSize: 14 },
+  loginHighlight: { fontSize: 14, fontWeight: "bold" },
+  version: { fontSize: 12, textAlign: "center", marginTop: 40 },
+
+  // Modals
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",
@@ -670,10 +668,7 @@ const styles = StyleSheet.create({
     padding: 20,
     borderBottomWidth: 1,
   },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-  },
+  modalTitle: { fontSize: 18, fontWeight: "bold" },
   modalList: {
     paddingHorizontal: 20,
     paddingVertical: 10,
@@ -683,12 +678,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: 10,
+    padding: 14,
     marginBottom: 8,
   },
-  modalItemText: {
-    fontSize: 15,
-    fontWeight: "500",
-  },
+  modalItemText: { fontSize: 14, fontWeight: "500" },
 });

@@ -10,37 +10,23 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { ThemeContext } from "../context/ThemeContext";
 
-/**
- * CustomAlert Component:
- * Naye features ka description:
- * Yeh component standard React Native Alert ki jagah use kiya gaya hai.
- * Browser (Web) aur Android/iOS dono platforms par support karta hai aur dark/light theme options ke anusar automatically render hota hai.
- *
- * Props:
- * - visible (boolean): alert popup show ya hide karne ke liye.
- * - title (string): error/warning/success ka header title.
- * - message (string): problem ka description detail.
- * - type (string): "error" (red), "success" (green), "info" (blue) ke basis par layout alert change hoga.
- * - onClose (function): OK button ya hardware back button dabane par modal close karne ka handler function.
- */
 const { width } = Dimensions.get("window");
 
 export default function CustomAlert({
   visible,
   title,
   message,
-  type = "error", // Default color status warning 'error' type hai
+  type = "error",
   onClose,
 }) {
   const { colors } = useContext(ThemeContext);
 
-
   const getHeaderColor = () => {
     switch (type) {
       case "success":
-        return colors.success;
+        return colors.green;
       case "info":
-        return colors.primary;
+        return colors.navyBlue;
       case "error":
       default:
         return colors.danger;
@@ -67,7 +53,7 @@ export default function CustomAlert({
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <View style={[styles.alertContainer, { backgroundColor: colors.card }]}>
+        <View style={[styles.alertContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={[styles.header, { backgroundColor: getHeaderColor() }]}>
             <Ionicons name={getIconName()} size={36} color="#FFFFFF" />
             <Text style={styles.headerTitle}>{title}</Text>
@@ -100,16 +86,13 @@ const styles = StyleSheet.create({
   },
   alertContainer: {
     width: Math.min(width * 0.85, 360),
-    borderRadius: 20,
+    borderRadius: 12,
     overflow: "hidden",
     elevation: 10,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
+    borderWidth: 1,
   },
   header: {
-    paddingVertical: 24,
+    paddingVertical: 20,
     paddingHorizontal: 20,
     alignItems: "center",
     justifyContent: "center",
@@ -117,7 +100,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: "#FFFFFF",
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "bold",
     textAlign: "center",
     marginTop: 4,
@@ -127,26 +110,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   message: {
-    fontSize: 15,
+    fontSize: 14,
     textAlign: "center",
-    lineHeight: 22,
+    lineHeight: 20,
     marginBottom: 24,
   },
   button: {
     width: "100%",
-    paddingVertical: 14,
-    borderRadius: 12,
+    paddingVertical: 12,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
   },
   buttonText: {
     color: "#FFFFFF",
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "bold",
   },
 });

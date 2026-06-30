@@ -1,5 +1,8 @@
+import random
+import string
 from fastapi import APIRouter, HTTPException, Depends
 from passlib.context import CryptContext
+from pydantic import BaseModel
 from database import supabase
 from schemas import UserSignup, UserLogin, UserResponse, TokenResponse, PasswordReset, UpdateProfile, ChangePassword
 from auth.token_manager import token_manager
@@ -42,6 +45,7 @@ def user_from_row(row: dict) -> UserResponse:
         urban_rural=row.get("urban_rural", "Any"),
         farmer_type=row.get("farmer_type", "Any"),
         occupation=row.get("occupation", "Any"),
+        pin_verified=row.get("pin_verified", False),
         created_at=row["created_at"],
     )
 
@@ -178,3 +182,46 @@ def change_password(data: ChangePassword, current_user: dict = Depends(get_curre
 
     supabase.table("users").update({"password_hash": hash_password(data.new_password)}).eq("id", user_id).execute()
     return {"message": "Password successfully badal diya!"}
+
+
+# ---- Verification PIN ----
+class PinResponse(BaseModel):
+    pin: str
+    message: str
+
+
+class PinVerifyRequest(BaseModel):
+    pin: str
+
+
+class PinVerifyResponse(BaseModel):
+    verified: bool
+    message: str
+
+
+def _generate_unique_pin(length: int = 6) -> str:
+    """Generate a random numeric PIN."""
+    return "".join(random.choices(string.digits, k=length))
+
+
+@router.post("/generate-pin", response_model=PinResponse)
+def generate_pin(current_user: dict = Depends(get_current_user)):
+    pin = _generate_unique_pin()
+    supabase.table("users").update({
+        "verification_pin": pin,
+        "pin_verified": False,
+    }).eq("id", current_user["id"]).execute()
+    return PinResponse(pin=pin, message="PIN generate ho gaya hai")
+
+
+@router.post("/verify-pin", response_model=PinVerifyResponse)
+def verify_pin(data: PinVerifyRequest, current_user: dict = Depends(get_current_user)):
+    stored_pin = current_user.get("verification_pin")
+    if not stored_pin:
+        raise HTTPException(status_code=400, detail="Pehle PIN generate karo")
+
+    if data.pin != stored_pin:
+        raise HTTPException(status_code=401, detail="Galat PIN hai")
+
+    supabase.table("users").update({"pin_verified": True}).eq("id", current_user["id"]).execute()
+    return PinVerifyResponse(verified=True, message="PIN sahi hai, document verification ke liye ready hai")

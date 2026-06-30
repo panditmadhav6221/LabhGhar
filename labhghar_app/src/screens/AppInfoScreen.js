@@ -17,7 +17,7 @@ const APP_INFO = {
       titleHi: "LabhGhar Kya Hai?",
       titleEn: "What is LabhGhar?",
       icon: "information-circle",
-      color: "#e94560",
+      colorKey: "saffron",
       contentHi: "LabhGhar ek aisi app hai jahan aapko sarkari yojanaon ki poori jaankari ek jagah mil jati hai. Aapki category, umar, aay aur anya details ke hisab se aapko jo bhi schemes eligible hain wo dikh jati hain.",
       contentEn: "LabhGhar is an app where you get complete information about government schemes in one place. Based on your category, age, income and other details, all schemes you are eligible for are shown to you.",
     },
@@ -25,7 +25,7 @@ const APP_INFO = {
       titleHi: "Kaise Kaam Karta Hai?",
       titleEn: "How Does It Work?",
       icon: "settings",
-      color: "#6C63FF",
+      colorKey: "navyBlue",
       steps: [
         { hi: "1. Account banayein ya login karein", en: "1. Create account or login" },
         { hi: "2. Apni profile bharein (naam, umar, category, state)", en: "2. Fill your profile (name, age, category, state)" },
@@ -38,7 +38,7 @@ const APP_INFO = {
       titleHi: "13 Filters Kaunse Hain?",
       titleEn: "What Are The 13 Filters?",
       icon: "funnel",
-      color: "#11998e",
+      colorKey: "green",
       filters: [
         { hi: "Category (General, SC, ST, OBC)", en: "Category (General, SC, ST, OBC)" },
         { hi: "Umar (Age)", en: "Age" },
@@ -59,7 +59,7 @@ const APP_INFO = {
       titleHi: "Kaun Kaun Si Yojanaayein Hain?",
       titleEn: "What Schemes Are Available?",
       icon: "list",
-      color: "#F093FB",
+      colorKey: "saffron",
       schemes: [
         { hi: "PM Yuva Scholarship - ₹10,000 yearly", en: "PM Yuva Scholarship - ₹10,000 yearly" },
         { hi: "Skill Dev Free Laptop - Free laptop for training", en: "Skill Dev Free Laptop - Free laptop for training" },
@@ -90,7 +90,7 @@ const APP_INFO = {
       titleHi: "Documents Tracker Kya Hai?",
       titleEn: "What is Document Tracker?",
       icon: "folder-open",
-      color: "#4FACFE",
+      colorKey: "navyBlue",
       contentHi: "Ismein aap apne important documents add kar sakte hain - Aadhaar, PAN, Voter ID, Passport, Driving License, Income Certificate, Caste Certificate, Domicile, Ration Card, Bank Passbook, Photos, Marksheets. Har document ka status track kar sakte hain - Active hai ya expire hone wala hai.",
       contentEn: "You can add your important documents - Aadhaar, PAN, Voter ID, Passport, Driving License, Income Certificate, Caste Certificate, Domicile, Ration Card, Bank Passbook, Photos, Marksheets. Track status of each document - whether Active or about to expire.",
     },
@@ -98,7 +98,7 @@ const APP_INFO = {
       titleHi: "Sarkari Updates Kya Hai?",
       titleEn: "What are Govt Updates?",
       icon: "newspaper",
-      color: "#38ef7d",
+      colorKey: "green",
       contentHi: "Ismein aapko latest sarkari results, admit cards, answer keys aur cut-off marks milte hain. SSC, RRB, UPSC, IBPS, BPSC, NTA - sab ke updates ek jagah. Official websites pe direct link milta hai.",
       contentEn: "Get latest government results, admit cards, answer keys and cut-off marks. Updates from SSC, RRB, UPSC, IBPS, BPSC, NTA - all in one place. Direct links to official websites.",
     },
@@ -106,7 +106,7 @@ const APP_INFO = {
       titleHi: "Helpline & Support",
       titleEn: "Helpline & Support",
       icon: "call",
-      color: "#FF9800",
+      colorKey: "saffron",
       contentHi: "Kisi bhi samasya ke liye 1800-11-0001 (Toll Free) par call karein. Aap apne nearest CSC (Common Service Center) bhi ja sakte hain. Email: support@labhghar.com",
       contentEn: "For any issues, call 1800-11-0001 (Toll Free). You can also visit your nearest CSC (Common Service Center). Email: support@labhghar.com",
     },
@@ -114,7 +114,7 @@ const APP_INFO = {
       titleHi: "App Version & Credits",
       titleEn: "App Version & Credits",
       icon: "heart",
-      color: "#e94560",
+      colorKey: "saffron",
       contentHi: "LabhGhar v1.0.0 - Bharat ke nagrik ke liye banaya gaya hai. Sarkari yojanaon ki jaankari sabke liye accessible honi chahiye.",
       contentEn: "LabhGhar v1.0.0 - Made for citizens of India. Government scheme information should be accessible to everyone.",
     },
@@ -125,9 +125,17 @@ export default function AppInfoScreen({ navigation }) {
   const { colors } = React.useContext(ThemeContext);
   const { lang } = React.useContext(LanguageContext);
 
+  const colorMap = {
+    saffron: colors.saffron,
+    navyBlue: colors.navyBlue,
+    green: colors.green,
+  };
+
+  const getSectionColor = (section) => colorMap[section.colorKey] || colors.saffron;
+
   return (
-    <View style={[styles.container, { backgroundColor: "#f5f6fa" }]}>
-      <LinearGradient colors={["#1a1a2e", "#16213e", "#0f3460"]} style={styles.header}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <LinearGradient colors={[colors.headerGradientStart, colors.headerGradientEnd]} style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color="#FFF" />
         </TouchableOpacity>
@@ -139,13 +147,18 @@ export default function AppInfoScreen({ navigation }) {
           <Text style={styles.headerSub}>{lang === "hi" ? "LabhGhar ke baare mein sab jaanein" : "Know everything about LabhGhar"}</Text>
         </View>
       </LinearGradient>
+      <View style={styles.tricolorStrip}>
+        <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+      </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {APP_INFO.sections.map((section, i) => (
           <View key={i} style={[styles.sectionCard, { backgroundColor: colors.card }]}>
             <View style={styles.sectionHeader}>
-              <View style={[styles.sectionIconWrap, { backgroundColor: section.color + "15" }]}>
-                <Ionicons name={section.icon} size={24} color={section.color} />
+              <View style={[styles.sectionIconWrap, { backgroundColor: getSectionColor(section) + "15" }]}>
+                <Ionicons name={section.icon} size={24} color={getSectionColor(section)} />
               </View>
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
                 {lang === "hi" ? section.titleHi : section.titleEn}
@@ -162,7 +175,7 @@ export default function AppInfoScreen({ navigation }) {
               <View style={styles.stepsContainer}>
                 {section.steps.map((step, j) => (
                   <View key={j} style={styles.stepRow}>
-                    <View style={[styles.stepDot, { backgroundColor: section.color }]} />
+                    <View style={[styles.stepDot, { backgroundColor: getSectionColor(section) }]} />
                     <Text style={[styles.stepText, { color: colors.textSecondary }]}>
                       {lang === "hi" ? step.hi : step.en}
                     </Text>
@@ -174,8 +187,8 @@ export default function AppInfoScreen({ navigation }) {
             {section.filters && (
               <View style={styles.filterGrid}>
                 {section.filters.map((filter, j) => (
-                  <View key={j} style={[styles.filterTag, { backgroundColor: section.color + "12", borderColor: section.color + "30" }]}>
-                    <Text style={[styles.filterTagText, { color: section.color }]}>
+                  <View key={j} style={[styles.filterTag, { backgroundColor: getSectionColor(section) + "12", borderColor: getSectionColor(section) + "30" }]}>
+                    <Text style={[styles.filterTagText, { color: getSectionColor(section) }]}>
                       {lang === "hi" ? filter.hi : filter.en}
                     </Text>
                   </View>
@@ -187,7 +200,7 @@ export default function AppInfoScreen({ navigation }) {
               <View style={styles.schemesList}>
                 {section.schemes.map((scheme, j) => (
                   <View key={j} style={styles.schemeRow}>
-                    <View style={[styles.schemeDot, { backgroundColor: section.color }]} />
+                    <View style={[styles.schemeDot, { backgroundColor: getSectionColor(section) }]} />
                     <Text style={[styles.schemeText, { color: colors.textSecondary }]}>
                       {lang === "hi" ? scheme.hi : scheme.en}
                     </Text>
@@ -199,7 +212,7 @@ export default function AppInfoScreen({ navigation }) {
         ))}
 
         <View style={[styles.footerCard, { backgroundColor: colors.card }]}>
-          <Ionicons name="shield-checkmark" size={30} color="#e94560" />
+          <Ionicons name="shield-checkmark" size={30} color={colors.saffron} />
           <Text style={[styles.footerText, { color: colors.textSecondary }]}>
             {lang === "hi"
               ? "LabhGhar - Aapki Yojana, Aapka Haq. Sarkari yojanaon ki jaankari ab aapke haath mein."
@@ -243,4 +256,6 @@ const styles = StyleSheet.create({
 
   footerCard: { borderRadius: 18, padding: 24, alignItems: "center", gap: 12, elevation: 3, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, marginTop: 4 },
   footerText: { fontSize: 14, lineHeight: 22, textAlign: "center", letterSpacing: 0.2 },
+  tricolorStrip: { flexDirection: "row", height: 4 },
+  stripPart: { flex: 1 },
 });

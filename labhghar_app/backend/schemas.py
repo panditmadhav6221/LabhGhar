@@ -74,6 +74,7 @@ class UserResponse(BaseModel):
     urban_rural: Optional[str] = "Any"
     farmer_type: Optional[str] = "Any"
     occupation: Optional[str] = "Any"
+    pin_verified: bool = False
     created_at: datetime
 
     class Config:
@@ -115,6 +116,7 @@ class SchemeResponse(BaseModel):
     description_hi: Optional[str]
     documents: List[str]
     official_link: Optional[str]
+    apply_link: Optional[str] = None
     is_bookmarked: bool = False
 
     class Config:

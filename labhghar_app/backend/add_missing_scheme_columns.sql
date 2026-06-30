@@ -1,0 +1,24 @@
+-- Run this in Supabase SQL Editor to add missing columns to schemes table
+-- Go to: Supabase Dashboard > SQL Editor > Paste & Run
+
+ALTER TABLE schemes
+  ADD COLUMN IF NOT EXISTS gender TEXT DEFAULT 'All',
+  ADD COLUMN IF NOT EXISTS income TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS education TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS employment TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS scheme_type TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS minority TEXT DEFAULT 'No',
+  ADD COLUMN IF NOT EXISTS disability TEXT DEFAULT 'No',
+  ADD COLUMN IF NOT EXISTS marital_status TEXT DEFAULT 'Any',
+  ADD COLUMN IF NOT EXISTS children TEXT DEFAULT 'Any',
+  ADD COLUMN IF NOT EXISTS family_income TEXT DEFAULT 'LIG',
+  ADD COLUMN IF NOT EXISTS urban_rural TEXT DEFAULT 'Any',
+  ADD COLUMN IF NOT EXISTS farmer_type TEXT DEFAULT 'Any',
+  ADD COLUMN IF NOT EXISTS occupation TEXT DEFAULT 'Any',
+  ADD COLUMN IF NOT EXISTS title_hi TEXT,
+  ADD COLUMN IF NOT EXISTS benefit_hi TEXT,
+  ADD COLUMN IF NOT EXISTS department_hi TEXT,
+  ADD COLUMN IF NOT EXISTS description_hi TEXT,
+  ADD COLUMN IF NOT EXISTS documents JSONB DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS official_link TEXT,
+  ADD COLUMN IF NOT EXISTS apply_link TEXT;
