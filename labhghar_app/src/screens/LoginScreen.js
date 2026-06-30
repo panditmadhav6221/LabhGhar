@@ -204,6 +204,20 @@ export default function LoginScreen({ navigation }) {
             </Text>
           </TouchableOpacity>
 
+          <View style={styles.legalLinks}>
+            <TouchableOpacity onPress={() => navigation.navigate("PrivacyPolicy")}>
+              <Text style={[styles.legalText, { color: colors.navyBlue }]}>
+                {lang === "hi" ? "गोपनीयता नीति" : "Privacy Policy"}
+              </Text>
+            </TouchableOpacity>
+            <Text style={[styles.legalDot, { color: colors.textMuted }]}>{"  |  "}</Text>
+            <TouchableOpacity onPress={() => navigation.navigate("TermsConditions")}>
+              <Text style={[styles.legalText, { color: colors.navyBlue }]}>
+                {lang === "hi" ? "नियम और शर्तें" : "Terms & Conditions"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           <Text style={[styles.version, { color: colors.textMuted }]}>
             {t.version}
           </Text>
@@ -345,5 +359,8 @@ const styles = StyleSheet.create({
   },
   signupText: { fontSize: 14 },
   signupHighlight: { fontSize: 14, fontWeight: "bold" },
-  version: { fontSize: 12, textAlign: "center", marginTop: 40 },
+  legalLinks: { flexDirection: "row", justifyContent: "center", alignItems: "center", marginTop: 24 },
+  legalText: { fontSize: 12, fontWeight: "600" },
+  legalDot: { fontSize: 12 },
+  version: { fontSize: 12, textAlign: "center", marginTop: 16 },
 });

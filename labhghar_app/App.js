@@ -22,6 +22,8 @@ import DocumentTracker from "./src/screens/DocumentTracker";
 import GovtUpdates from "./src/screens/GovtUpdates";
 import AppInfoScreen from "./src/screens/AppInfoScreen";
 import FilterScreen from "./src/screens/FilterScreen";
+import PrivacyPolicyScreen from "./src/screens/PrivacyPolicyScreen";
+import TermsConditionsScreen from "./src/screens/TermsConditionsScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -99,6 +101,8 @@ function AppNavigator() {
         <Stack.Screen name="GovtUpdates" component={GovtUpdates} />
         <Stack.Screen name="AppInfo" component={AppInfoScreen} />
         <Stack.Screen name="FilterScreen" component={FilterScreen} />
+        <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+        <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} />
       </Stack.Navigator>
     </AuthGuard>
   );

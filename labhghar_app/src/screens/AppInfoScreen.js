@@ -211,6 +211,28 @@ export default function AppInfoScreen({ navigation }) {
           </View>
         ))}
 
+        <TouchableOpacity
+          style={[styles.legalButton, { backgroundColor: colors.card }]}
+          onPress={() => navigation.navigate("PrivacyPolicy")}
+        >
+          <Ionicons name="shield-checkmark" size={22} color={colors.navyBlue} />
+          <Text style={[styles.legalButtonText, { color: colors.text }]}>
+            {lang === "hi" ? "गोपनीयता नीति" : "Privacy Policy"}
+          </Text>
+          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.legalButton, { backgroundColor: colors.card }]}
+          onPress={() => navigation.navigate("TermsConditions")}
+        >
+          <Ionicons name="document-text" size={22} color={colors.saffron} />
+          <Text style={[styles.legalButtonText, { color: colors.text }]}>
+            {lang === "hi" ? "नियम और शर्तें" : "Terms & Conditions"}
+          </Text>
+          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+        </TouchableOpacity>
+
         <View style={[styles.footerCard, { backgroundColor: colors.card }]}>
           <Ionicons name="shield-checkmark" size={30} color={colors.saffron} />
           <Text style={[styles.footerText, { color: colors.textSecondary }]}>
@@ -254,8 +276,10 @@ const styles = StyleSheet.create({
   schemeDot: { width: 6, height: 6, borderRadius: 3, marginTop: 6 },
   schemeText: { fontSize: 13, lineHeight: 20, flex: 1 },
 
-  footerCard: { borderRadius: 18, padding: 24, alignItems: "center", gap: 12, elevation: 3, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, marginTop: 4 },
+  footerCard: { borderRadius: 18, padding: 24, alignItems: "center", gap: 12, elevation: 3, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, marginTop: 16 },
   footerText: { fontSize: 14, lineHeight: 22, textAlign: "center", letterSpacing: 0.2 },
+  legalButton: { flexDirection: "row", alignItems: "center", borderRadius: 14, padding: 16, marginBottom: 12, elevation: 2, shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, gap: 12 },
+  legalButtonText: { fontSize: 15, fontWeight: "600", flex: 1 },
   tricolorStrip: { flexDirection: "row", height: 4 },
   stripPart: { flex: 1 },
 });
