@@ -14,6 +14,7 @@ import {
   Image,
   Platform,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -83,21 +84,21 @@ export default function HomeScreen({ navigation }) {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="light-content" backgroundColor={colors.navyBlue} />
+
+      {/* Tricolor Strip at Top */}
+      <View style={styles.tricolorStrip}>
+        <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+      </View>
 
       {/* Government-style Header with Navy Blue */}
       <LinearGradient
         colors={[colors.headerGradientStart, colors.headerGradientEnd]}
         style={styles.headerBg}
       >
-        {/* Tricolor Strip at Top */}
-        <View style={styles.tricolorStrip}>
-          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
-        </View>
-
         {/* Government Emblem Style Header */}
         <View style={styles.headerBar}>
           <View style={styles.emblemContainer}>
@@ -385,7 +386,7 @@ export default function HomeScreen({ navigation }) {
           <Ionicons name="ellipsis-vertical" size={20} color="#FFF" />
         </TouchableOpacity>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -409,13 +410,14 @@ const styles = StyleSheet.create({
 
   // Header - Government Style
   headerBg: { paddingTop: 0 },
-  tricolorStrip: { flexDirection: "row", height: 4 },
+  tricolorStrip: { flexDirection: "row", height: 24 },
   stripPart: { flex: 1 },
   headerBar: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 20,
+    paddingTop: 4,
     paddingTop: 12,
     paddingBottom: 16,
   },

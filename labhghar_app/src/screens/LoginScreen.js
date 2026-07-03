@@ -11,6 +11,7 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { ThemeContext } from "../context/ThemeContext";
@@ -68,8 +69,8 @@ export default function LoginScreen({ navigation }) {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.navyBlue} />
+      <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.background }]}>
+        <StatusBar barStyle="light-content" backgroundColor={colors.navyBlue} />
 
       <CustomAlert
         visible={alertConfig.visible}
@@ -79,18 +80,18 @@ export default function LoginScreen({ navigation }) {
         onClose={() => setAlertConfig({ ...alertConfig, visible: false })}
       />
 
+      {/* Tricolor Strip */}
+      <View style={styles.tricolorStrip}>
+        <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+      </View>
+
       {/* Government-style Header */}
       <LinearGradient
         colors={[colors.headerGradientStart, colors.headerGradientEnd]}
         style={styles.header}
       >
-        {/* Tricolor Strip */}
-        <View style={styles.tricolorStrip}>
-          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
-        </View>
-
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
@@ -223,7 +224,7 @@ export default function LoginScreen({ navigation }) {
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -236,7 +237,7 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
     paddingHorizontal: 24,
   },
-  tricolorStrip: { flexDirection: "row", height: 4 },
+  tricolorStrip: { flexDirection: "row", height: 24 },
   stripPart: { flex: 1 },
   backButton: {
     position: "absolute",

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "labhghar_app",
+    "name": "LabhGhar",
     "slug": "labhghar_app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -16,13 +16,24 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.anonymous.labhghar_app"
+      "package": "com.panditmadhav.labhghar"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
+    "splash": {
+      "image": "./assets/labhgarh_logo_v1.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#E6F4FE"
+    },
     "plugins": [
-      "expo-font"
-    ]
+      "expo-font",
+      "expo-splash-screen"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "2e62e6d3-f215-47f4-b7ac-03b9dcb9e01f"
+      }
+    }
   }
 }

@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { ThemeContext } from "../context/ThemeContext";
@@ -134,7 +135,7 @@ export default function AppInfoScreen({ navigation }) {
   const getSectionColor = (section) => colorMap[section.colorKey] || colors.saffron;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.background }]}>
       <LinearGradient colors={[colors.headerGradientStart, colors.headerGradientEnd]} style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color="#FFF" />
@@ -242,13 +243,13 @@ export default function AppInfoScreen({ navigation }) {
           </Text>
         </View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingTop: 54, paddingBottom: 30, paddingHorizontal: 24, borderBottomLeftRadius: 30, borderBottomRightRadius: 30 },
+  header: { paddingTop: 4, paddingBottom: 30, paddingHorizontal: 24, borderBottomLeftRadius: 30, borderBottomRightRadius: 30 },
   backBtn: { width: 42, height: 42, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.15)", alignItems: "center", justifyContent: "center", marginBottom: 16 },
   headerContent: { alignItems: "center" },
   headerIconWrap: { width: 72, height: 72, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.12)", alignItems: "center", justifyContent: "center", marginBottom: 14 },
@@ -280,6 +281,6 @@ const styles = StyleSheet.create({
   footerText: { fontSize: 14, lineHeight: 22, textAlign: "center", letterSpacing: 0.2 },
   legalButton: { flexDirection: "row", alignItems: "center", borderRadius: 14, padding: 16, marginBottom: 12, elevation: 2, shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, gap: 12 },
   legalButtonText: { fontSize: 15, fontWeight: "600", flex: 1 },
-  tricolorStrip: { flexDirection: "row", height: 4 },
+  tricolorStrip: { flexDirection: "row", height: 24 },
   stripPart: { flex: 1 },
 });

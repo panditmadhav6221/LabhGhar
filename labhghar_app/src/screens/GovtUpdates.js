@@ -8,6 +8,7 @@ import {
   Linking,
   RefreshControl,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { ThemeContext } from "../context/ThemeContext";
@@ -175,14 +176,16 @@ export default function GovtUpdates({ navigation }) {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Tricolor Strip */}
+      <View style={styles.tricolorStrip}>
+        <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+      </View>
+
       {/* Government-style Header */}
       <LinearGradient colors={[colors.headerGradientStart, colors.headerGradientEnd]} style={styles.header}>
-        <View style={styles.tricolorStrip}>
-          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
-        </View>
         <View style={styles.headerRow}>
           <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
             <Ionicons name="arrow-back" size={24} color="#FFF" />
@@ -259,7 +262,7 @@ export default function GovtUpdates({ navigation }) {
           </Text>
         </View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -268,7 +271,7 @@ const styles = StyleSheet.create({
 
   // Government Header
   header: { paddingTop: 0, paddingBottom: 12 },
-  tricolorStrip: { flexDirection: "row", height: 4 },
+  tricolorStrip: { flexDirection: "row", height: 24 },
   stripPart: { flex: 1 },
   backBtn: {
     width: 36,

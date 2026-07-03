@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { ThemeContext } from "../context/ThemeContext";
 import { LanguageContext } from "../context/LanguageContext";
 
@@ -157,13 +158,15 @@ export default function FilterScreen({ navigation }) {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Tricolor Strip */}
+      <View style={styles.tricolorStrip}>
+        <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+      </View>
+
       <LinearGradient colors={[colors.headerGradientStart, colors.headerGradientEnd]} style={styles.header}>
-        <View style={styles.tricolorStrip}>
-          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
-        </View>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color="#FFF" />
         </TouchableOpacity>
@@ -314,14 +317,14 @@ export default function FilterScreen({ navigation }) {
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingTop: 54, paddingBottom: 28, paddingHorizontal: 24, alignItems: "center" },
-  tricolorStrip: { flexDirection: "row", width: "100%", height: 4, borderRadius: 2, marginBottom: 16, overflow: "hidden" },
+  header: { paddingTop: 4, paddingBottom: 28, paddingHorizontal: 24, alignItems: "center" },
+  tricolorStrip: { flexDirection: "row", width: "100%", height: 24, borderRadius: 2, marginBottom: 10, overflow: "hidden" },
   stripPart: { flex: 1 },
   backBtn: { position: "absolute", top: 54, left: 20, zIndex: 10 },
   headerTitle: { fontSize: 22, fontWeight: "bold", color: "#FFF", marginTop: 8, textAlign: "center" },

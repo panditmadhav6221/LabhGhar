@@ -13,6 +13,7 @@ import {
   Modal,
   FlatList,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { ThemeContext } from "../context/ThemeContext";
@@ -152,9 +153,21 @@ export default function SignupScreen({ navigation }) {
       }
       await signup(payload);
     } catch (err) {
+      let errorMsg = err.message || "Signup mein samasya aayi. Punah prayas karein.";
+
+      if (errorMsg.includes("Internet connection nahi hai")) {
+        errorMsg = lang === "hi" ? "Internet nahi hai. WiFi ya data on karein." : "No internet. Turn on WiFi or mobile data.";
+      } else if (errorMsg.includes("Server jawaab nahi de raha")) {
+        errorMsg = lang === "hi" ? "Server slow hai ya band hai. 1-2 minute baad try karein." : "Server is slow or down. Try again in 1-2 minutes.";
+      } else if (errorMsg.includes("Server start ho raha hai")) {
+        errorMsg = lang === "hi" ? "Server start ho raha hai, 30 second baad try karein." : "Server is starting up, try again in 30 seconds.";
+      } else if (errorMsg.includes("Email pehle se registered hai")) {
+        errorMsg = lang === "hi" ? "Ye email already registered hai. Login karein." : "This email is already registered. Please login.";
+      }
+
       showAlert(
-        t.signup + " Failed",
-        err.message || "Signup mein samasya aayi. Punah prayas karein."
+        lang === "hi" ? "Registration Fail" : "Signup Failed",
+        errorMsg
       );
     } finally {
       setLoading(false);
@@ -218,8 +231,8 @@ export default function SignupScreen({ navigation }) {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.navyBlue} />
+      <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.background }]}>
+        <StatusBar barStyle="light-content" backgroundColor={colors.navyBlue} />
 
       <CustomAlert
         visible={alertConfig.visible}
@@ -229,17 +242,18 @@ export default function SignupScreen({ navigation }) {
         onClose={() => setAlertConfig({ ...alertConfig, visible: false })}
       />
 
+      {/* Tricolor Strip */}
+      <View style={styles.tricolorStrip}>
+        <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+      </View>
+
       {/* Government-style Header */}
       <LinearGradient
         colors={[colors.headerGradientStart, colors.headerGradientEnd]}
         style={styles.header}
       >
-        <View style={styles.tricolorStrip}>
-          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
-        </View>
-
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
@@ -514,7 +528,7 @@ export default function SignupScreen({ navigation }) {
           </View>
         </TouchableOpacity>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -527,7 +541,7 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
     paddingHorizontal: 24,
   },
-  tricolorStrip: { flexDirection: "row", height: 4 },
+  tricolorStrip: { flexDirection: "row", height: 24 },
   stripPart: { flex: 1 },
   backButton: {
     position: "absolute",

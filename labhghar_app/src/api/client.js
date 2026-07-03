@@ -1,13 +1,7 @@
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-// If testing on a physical phone, make sure it is on the same Wi-Fi network
-const DEV_IP = "172.16.8.125";
-
-const API_BASE =
-  Platform.OS === "web"
-    ? "http://localhost:8000/api"
-    : `http://${DEV_IP}:8000/api`;
+const API_BASE = "https://labhghar.onrender.com/api";
 
 // =======================
 // Token Helper Functions
@@ -61,22 +55,52 @@ async function request(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...restOptions,
-    headers,
-  });
+  const maxRetries = 2;
+  let lastError = null;
 
-  let data = {};
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-  try {
-    data = await res.json();
-  } catch (e) {}
+      const res = await fetch(`${API_BASE}${path}`, {
+        ...restOptions,
+        headers,
+        signal: controller.signal,
+      });
 
-  if (!res.ok) {
-    throw new Error(data.detail || data.message || "Request Failed");
+      clearTimeout(timeoutId);
+
+      let data = {};
+
+      try {
+        data = await res.json();
+      } catch (e) { }
+
+      if (!res.ok) {
+        throw new Error(data.detail || data.message || `Server error (${res.status})`);
+      }
+
+      return data;
+    } catch (err) {
+      lastError = err;
+
+      if (err.message && !err.message.includes("Server error")) {
+        if (err.name === "AbortError" || err.message.includes("abort")) {
+          lastError = new Error("Server jawaab nahi de raha. Internet check karein aur dobara try karein.");
+        } else if (err.message.includes("Network request failed") || err.message.includes("Failed to fetch")) {
+          lastError = new Error("Internet connection nahi hai. Network check karein.");
+        }
+      }
+
+      if (attempt < maxRetries) {
+        await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+        continue;
+      }
+    }
   }
 
-  return data;
+  throw lastError || new Error("Request fail ho gaya. Server start ho raha hai, thodi der baad try karein.");
 }
 
 // =======================

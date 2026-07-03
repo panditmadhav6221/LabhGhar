@@ -1,13 +1,26 @@
-import React, { useContext } from "react";
-import { ActivityIndicator, View } from "react-native";
+import React, { useContext, useEffect, useCallback } from "react";
+import { ActivityIndicator, StatusBar, View } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
+import * as SplashScreen from "expo-splash-screen";
+
+SplashScreen.preventAutoHideAsync();
 
 import { ThemeProvider, ThemeContext } from "./src/context/ThemeContext";
 import { LanguageProvider, LanguageContext } from "./src/context/LanguageContext";
 import { AuthProvider, AuthContext } from "./src/context/AuthContext";
+
+const API_BASE = "https://labhghar.onrender.com/api";
+
+function ServerPinger() {
+  useEffect(() => {
+    fetch(`${API_BASE}/schemes?limit=1`, { method: "HEAD" }).catch(() => {});
+  }, []);
+  return null;
+}
 
 import HomeScreen from "./src/screens/HomeScreen";
 import LoginScreen from "./src/screens/LoginScreen";
@@ -109,15 +122,42 @@ function AppNavigator() {
 }
 
 export default function App() {
+  const [appIsReady, setAppIsReady] = React.useState(false);
+
+  useEffect(() => {
+    async function prepare() {
+      try {
+        await new Promise(resolve => setTimeout(resolve, 200));
+      } finally {
+        setAppIsReady(true);
+      }
+    }
+    prepare();
+  }, []);
+
+  const onLayoutRootView = useCallback(async () => {
+    if (appIsReady) {
+      await SplashScreen.hideAsync();
+    }
+  }, [appIsReady]);
+
+  if (!appIsReady) {
+    return null;
+  }
+
   return (
-    <ThemeProvider>
-      <LanguageProvider>
-        <AuthProvider>
-          <NavigationContainer>
-            <AppNavigator />
-          </NavigationContainer>
-        </AuthProvider>
-      </LanguageProvider>
-    </ThemeProvider>
+    <SafeAreaProvider onLayout={onLayoutRootView}>
+      <ThemeProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            <StatusBar barStyle="light-content" backgroundColor="#000080" />
+            <ServerPinger />
+            <NavigationContainer>
+              <AppNavigator />
+            </NavigationContainer>
+          </AuthProvider>
+        </LanguageProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }

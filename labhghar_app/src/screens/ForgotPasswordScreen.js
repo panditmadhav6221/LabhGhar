@@ -11,6 +11,7 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { ThemeContext } from "../context/ThemeContext";
@@ -84,17 +85,18 @@ export default function ForgotPasswordScreen({ navigation }) {
 
   if (success) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.background }]}>
         <StatusBar barStyle="light-content" />
+        {/* Tricolor Strip */}
+        <View style={styles.tricolorStrip}>
+          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+        </View>
         <LinearGradient
           colors={[colors.headerGradientStart, colors.headerGradientEnd]}
           style={styles.header}
         >
-          <View style={styles.tricolorStrip}>
-            <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
-            <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
-            <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
-          </View>
           <TouchableOpacity
             style={styles.backButton}
             onPress={() => navigation.goBack()}
@@ -140,12 +142,12 @@ export default function ForgotPasswordScreen({ navigation }) {
             </TouchableOpacity>
           </View>
         </ScrollView>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="light-content" />
 
       <CustomAlert
@@ -156,17 +158,19 @@ export default function ForgotPasswordScreen({ navigation }) {
         onClose={() => setAlertConfig({ ...alertConfig, visible: false })}
       />
 
+      {/* Tricolor Strip */}
+      <View style={styles.tricolorStrip}>
+        <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+      </View>
+
       <LinearGradient
         colors={[colors.headerGradientStart, colors.headerGradientEnd]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.header}
       >
-        <View style={styles.tricolorStrip}>
-          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
-        </View>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
@@ -285,7 +289,7 @@ export default function ForgotPasswordScreen({ navigation }) {
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -297,7 +301,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    paddingTop: 50,
+    paddingTop: 4,
     paddingBottom: 40,
     paddingHorizontal: 24,
     borderBottomLeftRadius: 0,
@@ -305,7 +309,7 @@ const styles = StyleSheet.create({
   },
   tricolorStrip: {
     flexDirection: "row",
-    height: 4,
+    height: 24,
   },
   stripPart: {
     flex: 1,

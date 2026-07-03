@@ -12,6 +12,7 @@ import {
   Image,
   ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -229,18 +230,19 @@ export default function ProfileScreen({ navigation, route }) {
   // Edit Mode
   if (editing) {
     return (
-      <>
+      <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Tricolor Strip */}
+      <View style={styles.tricolorStrip}>
+        <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+      </View>
       <KeyboardAvoidingView
-        style={styles.container}
+        style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <LinearGradient colors={[colors.headerGradientStart, colors.headerGradientEnd]} style={styles.header}>
-            <View style={styles.tricolorStrip}>
-              <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
-              <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
-              <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
-            </View>
             <TouchableOpacity style={styles.backButton} onPress={() => setEditing(false)}>
               <Ionicons name="close" size={24} color="#FFFFFF" />
             </TouchableOpacity>
@@ -338,24 +340,26 @@ export default function ProfileScreen({ navigation, route }) {
         type={alertType}
         onClose={() => setAlertVisible(false)}
       />
-      </>
+      </SafeAreaView>
     );
   }
 
   // Profile View Mode
   return (
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Tricolor Strip */}
+      <View style={styles.tricolorStrip}>
+        <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+      </View>
     <KeyboardAvoidingView
-      style={styles.container}
+      style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Header */}
         <LinearGradient colors={[colors.headerGradientStart, colors.headerGradientEnd]} style={styles.header}>
-          <View style={styles.tricolorStrip}>
-            <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
-            <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
-            <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
-          </View>
           <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
             <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
           </TouchableOpacity>
@@ -509,6 +513,7 @@ export default function ProfileScreen({ navigation, route }) {
         onClose={() => setAlertVisible(false)}
       />
     </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
@@ -518,7 +523,7 @@ const styles = StyleSheet.create({
 
   // Header
   header: { paddingBottom: 24, alignItems: "center" },
-  tricolorStrip: { flexDirection: "row", height: 4, alignSelf: "stretch" },
+  tricolorStrip: { flexDirection: "row", height: 24, alignSelf: "stretch" },
   stripPart: { flex: 1 },
   backButton: {
     position: "absolute",

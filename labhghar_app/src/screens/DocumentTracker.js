@@ -10,7 +10,10 @@ import {
   Modal,
   ActivityIndicator,
   Image,
+  StatusBar,
+  Platform,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -143,6 +146,7 @@ export default function DocumentTracker({ navigation }) {
   const [lockedTimer, setLockedTimer] = useState(0);
   const [isLocked, setIsLocked] = useState(false);
   const [pinLoading, setPinLoading] = useState(false);
+  const [customPin, setCustomPin] = useState("");
   const pinInputRef = useRef(null);
 
   const [documents, setDocuments] = useState([]);
@@ -164,9 +168,11 @@ export default function DocumentTracker({ navigation }) {
     (async () => {
       const docs = await AsyncStorage.getItem("userDocuments");
       if (docs) setDocuments(JSON.parse(docs));
-      if (user?.pin_verified) {
+      const localPin = await AsyncStorage.getItem("local_verification_pin");
+      const localVerified = await AsyncStorage.getItem("pin_verified");
+      if (user?.pin_verified || localVerified === "true") {
         setPhase("unlocked");
-      } else if (user?.verification_pin) {
+      } else if (user?.verification_pin || localPin) {
         setPhase("verify");
       } else {
         setPhase("setup");
@@ -280,9 +286,13 @@ export default function DocumentTracker({ navigation }) {
     await AsyncStorage.setItem("userDocuments", JSON.stringify(docs));
   };
 
+  const generateLocalPin = () => {
+    return Math.floor(100000 + Math.random() * 900000).toString();
+  };
+
   const handlePinSubmit = async () => {
     if (isLocked || pinLoading) return;
-    if (pinInput.length < 6) {
+    if (pinInput.length < 6 && phase !== "set-custom") {
       Alert.alert(lang === "hi" ? "Truti" : "Error", lang === "hi" ? "6 digit ka PIN daalein" : "Enter 6-digit PIN");
       return;
     }
@@ -291,11 +301,19 @@ export default function DocumentTracker({ navigation }) {
       setPinLoading(true);
       try {
         const res = await generatePin(token);
-        setGeneratedPin(res.pin);
+        const pin = res.pin;
+        await AsyncStorage.setItem("local_verification_pin", pin);
+        await AsyncStorage.removeItem("pin_verified");
+        setGeneratedPin(pin);
         setPinInput("");
         setPhase("show-pin");
       } catch (e) {
-        Alert.alert(lang === "hi" ? "Truti" : "Error", e.message || "PIN generate nahi ho paya");
+        const pin = generateLocalPin();
+        await AsyncStorage.setItem("local_verification_pin", pin);
+        await AsyncStorage.removeItem("pin_verified");
+        setGeneratedPin(pin);
+        setPinInput("");
+        setPhase("show-pin");
       } finally {
         setPinLoading(false);
       }
@@ -307,11 +325,49 @@ export default function DocumentTracker({ navigation }) {
           const updatedUser = { ...user, pin_verified: true };
           setUser(updatedUser);
           await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
+          await AsyncStorage.setItem("pin_verified", "true");
           setPhase("unlocked");
           setPinInput("");
           setWrongAttempts(0);
         }
       } catch (e) {
+        let errorMsg = e.message || "";
+        if (errorMsg.includes("Internet connection nahi hai")) {
+          const localPin = await AsyncStorage.getItem("local_verification_pin");
+          if (localPin === pinInput) {
+            const updatedUser = { ...user, pin_verified: true };
+            setUser(updatedUser);
+            await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
+            await AsyncStorage.setItem("pin_verified", "true");
+            setPhase("unlocked");
+            setPinInput("");
+            setWrongAttempts(0);
+            setPinLoading(false);
+            return;
+          }
+          Alert.alert(lang === "hi" ? "Internet Nahi Hai" : "No Internet", lang === "hi" ? "WiFi ya data on karein." : "Turn on WiFi or mobile data.");
+          setPinInput("");
+          setPinLoading(false);
+          return;
+        }
+        const localPin = await AsyncStorage.getItem("local_verification_pin");
+        if (localPin === pinInput) {
+          const updatedUser = { ...user, pin_verified: true };
+          setUser(updatedUser);
+          await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
+          await AsyncStorage.setItem("pin_verified", "true");
+          setPhase("unlocked");
+          setPinInput("");
+          setWrongAttempts(0);
+          setPinLoading(false);
+          return;
+        }
+        if (errorMsg.includes("Server jawaab nahi de raha") || errorMsg.includes("Server start ho raha hai")) {
+          Alert.alert(lang === "hi" ? "Server Problem" : "Server Issue", lang === "hi" ? "Server slow hai. Thodi der baad try karein." : "Server is slow. Try again later.");
+          setPinInput("");
+          setPinLoading(false);
+          return;
+        }
         const attempts = wrongAttempts + 1;
         setWrongAttempts(attempts);
         setPinInput("");
@@ -345,9 +401,13 @@ export default function DocumentTracker({ navigation }) {
           text: lang === "hi" ? "Haan" : "Yes",
           style: "destructive",
           onPress: async () => {
-            const updatedUser = { ...user, verification_pin: null, pin_verified: false };
-            setUser(updatedUser);
-            await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
+            await AsyncStorage.removeItem("local_verification_pin");
+            await AsyncStorage.removeItem("pin_verified");
+            if (user?.pin_verified) {
+              const updatedUser = { ...user, verification_pin: null, pin_verified: false };
+              setUser(updatedUser);
+              await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
+            }
             setPhase("setup");
             setPinInput("");
             setGeneratedPin("");
@@ -494,15 +554,17 @@ export default function DocumentTracker({ navigation }) {
 
   if (phase === "setup") {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center", padding: 30 }]}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+        <StatusBar barStyle={colors.navyBlue === "#000080" ? "light-content" : "dark-content"} backgroundColor={colors.navyBlue} />
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 30 }}>
         <Ionicons name="shield-checkmark" size={80} color={colors.navyBlue} />
         <Text style={[styles.headerTitle, { color: colors.text, marginTop: 20, textAlign: "center" }]}>
           {lang === "hi" ? "Document Verification PIN" : "Document Verification PIN"}
         </Text>
         <Text style={[styles.headerSub, { color: colors.textSecondary, marginTop: 10, textAlign: "center", marginBottom: 30 }]}>
           {lang === "hi"
-            ? "Documents verify karne ke liye ek unique PIN generate karein"
-            : "Generate a unique PIN to verify your documents"}
+            ? "Documents verify karne ke liye ek PIN set karein"
+            : "Set a PIN to protect your documents"}
         </Text>
         <TouchableOpacity
           style={{ backgroundColor: colors.navyBlue, paddingVertical: 14, paddingHorizontal: 40, borderRadius: 25, opacity: pinLoading ? 0.6 : 1 }}
@@ -513,19 +575,53 @@ export default function DocumentTracker({ navigation }) {
           {pinLoading ? (
             <ActivityIndicator color="#FFF" />
           ) : (
-            <Text style={{ color: "#FFF", fontSize: 16, fontWeight: "bold" }}>{lang === "hi" ? "PIN Generate Karein" : "Generate PIN"}</Text>
+            <Text style={{ color: "#FFF", fontSize: 16, fontWeight: "bold" }}>{lang === "hi" ? "Random PIN Generate Karein" : "Generate Random PIN"}</Text>
           )}
         </TouchableOpacity>
+        <View style={{ width: "100%", alignItems: "center", marginTop: 20 }}>
+          <Text style={{ color: colors.textSecondary, fontSize: 14, marginBottom: 10 }}>
+            {lang === "hi" ? "Ya phir apna PIN daalein:" : "Or set your own PIN:"}
+          </Text>
+          <TextInput
+            style={{ width: 220, height: 50, borderWidth: 2, borderColor: colors.navyBlue, borderRadius: 12, textAlign: "center", fontSize: 22, fontWeight: "bold", color: colors.text, backgroundColor: colors.card, letterSpacing: 8 }}
+            keyboardType="number-pad"
+            maxLength={6}
+            secureTextEntry
+            value={customPin}
+            onChangeText={setCustomPin}
+            placeholder="------"
+            placeholderTextColor={colors.textMuted}
+          />
+          <TouchableOpacity
+            style={{ marginTop: 12, backgroundColor: colors.navyBlue + "20", paddingVertical: 10, paddingHorizontal: 30, borderRadius: 25, borderWidth: 1, borderColor: colors.navyBlue, opacity: customPin.length < 6 ? 0.5 : 1 }}
+            onPress={async () => {
+              if (customPin.length < 6) return;
+              await AsyncStorage.setItem("local_verification_pin", customPin);
+              await AsyncStorage.removeItem("pin_verified");
+              setGeneratedPin(customPin);
+              setCustomPin("");
+              setPinInput("");
+              setPhase("show-pin");
+            }}
+            activeOpacity={0.7}
+            disabled={customPin.length < 6}
+          >
+            <Text style={{ color: colors.navyBlue, fontSize: 14, fontWeight: "bold" }}>{lang === "hi" ? "Yeh PIN Set Karein" : "Set This PIN"}</Text>
+          </TouchableOpacity>
+        </View>
         <TouchableOpacity style={{ marginTop: 24 }} onPress={() => navigation.goBack()}>
           <Text style={{ color: colors.navyBlue, fontSize: 14 }}>{lang === "hi" ? "Wapas Jayein" : "Go Back"}</Text>
         </TouchableOpacity>
-      </View>
+        </View>
+      </SafeAreaView>
     );
   }
 
   if (phase === "show-pin") {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center", padding: 30 }]}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+        <StatusBar barStyle={colors.navyBlue === "#000080" ? "light-content" : "dark-content"} backgroundColor={colors.navyBlue} />
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 30 }}>
         <Ionicons name="key" size={80} color="#FF9800" />
         <Text style={[styles.headerTitle, { color: colors.text, marginTop: 20, textAlign: "center" }]}>
           {lang === "hi" ? "Aapka Unique PIN" : "Your Unique PIN"}
@@ -550,13 +646,16 @@ export default function DocumentTracker({ navigation }) {
         <TouchableOpacity style={{ marginTop: 24 }} onPress={() => navigation.goBack()}>
           <Text style={{ color: colors.navyBlue, fontSize: 14 }}>{lang === "hi" ? "Wapas Jayein" : "Go Back"}</Text>
         </TouchableOpacity>
-      </View>
+        </View>
+      </SafeAreaView>
     );
   }
 
   if (phase === "verify" || (phase === "locked" && !isLocked)) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center", padding: 30 }]}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+        <StatusBar barStyle={colors.navyBlue === "#000080" ? "light-content" : "dark-content"} backgroundColor={colors.navyBlue} />
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 30 }}>
         <Ionicons name={isLocked ? "lock-closed" : "lock-open"} size={80} color={isLocked ? "#F44336" : colors.navyBlue} />
         <Text style={[styles.headerTitle, { color: colors.text, marginTop: 20, textAlign: "center" }]}>
           {lang === "hi" ? "PIN Daalein" : "Enter PIN"}
@@ -596,13 +695,16 @@ export default function DocumentTracker({ navigation }) {
             <Text style={{ color: "#F44336", fontSize: 14 }}>{lang === "hi" ? "PIN Bhool Gaya?" : "Forgot PIN?"}</Text>
           </TouchableOpacity>
         </View>
-      </View>
+        </View>
+      </SafeAreaView>
     );
   }
 
   if (phase === "locked" && isLocked) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center", padding: 30 }]}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+        <StatusBar barStyle={colors.navyBlue === "#000080" ? "light-content" : "dark-content"} backgroundColor={colors.navyBlue} />
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 30 }}>
         <Ionicons name="lock-closed" size={80} color="#F44336" />
         <Text style={[styles.headerTitle, { color: colors.text, marginTop: 20, textAlign: "center" }]}>
           {lang === "hi" ? "Locked!" : "Locked!"}
@@ -614,18 +716,21 @@ export default function DocumentTracker({ navigation }) {
         <TouchableOpacity style={{ marginTop: 24 }} onPress={() => navigation.goBack()}>
           <Text style={{ color: colors.navyBlue, fontSize: 14 }}>{lang === "hi" ? "Wapas Jayein" : "Go Back"}</Text>
         </TouchableOpacity>
-      </View>
+        </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <StatusBar barStyle="light-content" backgroundColor={colors.navyBlue} />
+      {/* Tricolor Strip */}
+      <View style={styles.tricolorStrip}>
+        <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+      </View>
       <LinearGradient colors={[colors.headerGradientStart, colors.headerGradientEnd]} style={styles.header}>
-        <View style={styles.tricolorStrip}>
-          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
-        </View>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color="#FFF" />
         </TouchableOpacity>
@@ -1015,13 +1120,13 @@ export default function DocumentTracker({ navigation }) {
           </View>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingTop: 50, paddingBottom: 20, paddingHorizontal: 20 },
-  tricolorStrip: { flexDirection: "row", height: 4 },
+  header: { paddingTop: 4, paddingBottom: 20, paddingHorizontal: 20 },
+  tricolorStrip: { flexDirection: "row", height: 24 },
   stripPart: { flex: 1 },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center", marginBottom: 10 },
   headerTitle: { fontSize: 24, fontWeight: "bold", color: "#FFF" },

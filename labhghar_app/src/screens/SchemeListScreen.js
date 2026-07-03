@@ -9,6 +9,8 @@ import {
   Alert,
   ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { ThemeContext } from "../context/ThemeContext";
@@ -16,6 +18,10 @@ import { LanguageContext } from "../context/LanguageContext";
 import { AuthContext } from "../context/AuthContext";
 import * as api from "../api/client";
 import localSchemes, { INCOMES, FAMILY_INCOMES } from "../data/schemes";
+
+const CACHE_KEY = "cached_schemes";
+const CACHE_EXPIRY_KEY = "cached_schemes_expiry";
+const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
 function filterLocalSchemes(schemes, category, age, search, filters) {
   return schemes.filter((s) => {
@@ -137,18 +143,36 @@ export default function SchemeListScreen({ route, navigation }) {
           },
           token || ""
         );
-        setSchemes(Array.isArray(res) ? res : res.schemes || []);
+        const data = Array.isArray(res) ? res : res.schemes || [];
+        setSchemes(data);
         setOffline(false);
+        await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(data));
+        await AsyncStorage.setItem(CACHE_EXPIRY_KEY, String(Date.now() + CACHE_TTL_MS));
       } catch (err) {
-        const localFiltered = filterLocalSchemes(
-          localSchemes,
-          userCategory,
-          userAge,
-          searchValue,
-          filterParams
-        );
-        setSchemes(localFiltered);
-        setOffline(true);
+        const cached = await AsyncStorage.getItem(CACHE_KEY);
+        const expiry = await AsyncStorage.getItem(CACHE_EXPIRY_KEY);
+        if (cached && expiry && Date.now() < Number(expiry)) {
+          const cachedData = JSON.parse(cached);
+          const filtered = filterLocalSchemes(
+            cachedData,
+            userCategory,
+            userAge,
+            searchValue,
+            filterParams
+          );
+          setSchemes(filtered);
+          setOffline(true);
+        } else {
+          const localFiltered = filterLocalSchemes(
+            localSchemes,
+            userCategory,
+            userAge,
+            searchValue,
+            filterParams
+          );
+          setSchemes(localFiltered);
+          setOffline(true);
+        }
       } finally {
         setLoading(false);
       }
@@ -267,14 +291,16 @@ export default function SchemeListScreen({ route, navigation }) {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Tricolor Strip */}
+      <View style={styles.tricolorStrip}>
+        <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
+        <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
+      </View>
+
       {/* Government-style Header */}
       <LinearGradient colors={[colors.headerGradientStart, colors.headerGradientEnd]} style={styles.header}>
-        <View style={styles.tricolorStrip}>
-          <View style={[styles.stripPart, { backgroundColor: colors.saffron }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.white }]} />
-          <View style={[styles.stripPart, { backgroundColor: colors.green }]} />
-        </View>
         {!isTab && (
           <TouchableOpacity
             onPress={() => navigation.goBack()}
@@ -322,14 +348,16 @@ export default function SchemeListScreen({ route, navigation }) {
         )}
       </View>
 
-      {loading ? (
-        <View style={styles.emptyContainer}>
-          <ActivityIndicator size="large" color={colors.navyBlue} />
-          <Text style={[styles.emptyTitle, { color: colors.textSecondary, marginTop: 15 }]}>
-            {t.schemes}...
+      {offline && (
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 6, paddingHorizontal: 16, backgroundColor: colors.navyBlue + "10" }}>
+          <Ionicons name="cloud-offline" size={14} color={colors.navyBlue} />
+          <Text style={{ fontSize: 12, color: colors.navyBlue, fontWeight: "600" }}>
+            {lang === "hi" ? "कैश किए गए डेटा दिखाए जा रहे हैं" : "Showing cached data"}
           </Text>
         </View>
-      ) : schemes.length === 0 ? (
+      )}
+
+      {loading ? (
         <View style={styles.emptyContainer}>
           <Ionicons name="search-outline" size={60} color={colors.textMuted} />
           <Text style={[styles.emptyTitle, { color: colors.textSecondary, marginTop: 15 }]}>
@@ -348,7 +376,7 @@ export default function SchemeListScreen({ route, navigation }) {
           showsVerticalScrollIndicator={false}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -357,7 +385,7 @@ const styles = StyleSheet.create({
 
   // Government Header
   header: { paddingTop: 0, paddingBottom: 16, paddingHorizontal: 16 },
-  tricolorStrip: { flexDirection: "row", height: 4 },
+  tricolorStrip: { flexDirection: "row", height: 24 },
   stripPart: { flex: 1 },
   backButton: {
     width: 36,
