@@ -21,7 +21,7 @@ import * as ImagePicker from "expo-image-picker";
 import { ThemeContext } from "../context/ThemeContext";
 import { LanguageContext } from "../context/LanguageContext";
 import { AuthContext } from "../context/AuthContext";
-import { generatePin, verifyPin as apiVerifyPin } from "../api/client";
+import { verifyPin as apiVerifyPin } from "../api/client";
 import * as ImageManipulator from "expo-image-manipulator";
 
 const DOC_TYPES = [
@@ -169,10 +169,8 @@ export default function DocumentTracker({ navigation }) {
       const docs = await AsyncStorage.getItem("userDocuments");
       if (docs) setDocuments(JSON.parse(docs));
       const localPin = await AsyncStorage.getItem("local_verification_pin");
-      const localVerified = await AsyncStorage.getItem("pin_verified");
-      if (user?.pin_verified || localVerified === "true") {
-        setPhase("unlocked");
-      } else if (user?.verification_pin || localPin) {
+      const serverPin = user?.verification_pin;
+      if (localPin || serverPin) {
         setPhase("verify");
       } else {
         setPhase("setup");
@@ -286,10 +284,6 @@ export default function DocumentTracker({ navigation }) {
     await AsyncStorage.setItem("userDocuments", JSON.stringify(docs));
   };
 
-  const generateLocalPin = () => {
-    return Math.floor(100000 + Math.random() * 900000).toString();
-  };
-
   const handlePinSubmit = async () => {
     if (isLocked || pinLoading) return;
     if (pinInput.length < 6 && phase !== "set-custom") {
@@ -297,27 +291,7 @@ export default function DocumentTracker({ navigation }) {
       return;
     }
 
-    if (phase === "setup") {
-      setPinLoading(true);
-      try {
-        const res = await generatePin(token);
-        const pin = res.pin;
-        await AsyncStorage.setItem("local_verification_pin", pin);
-        await AsyncStorage.removeItem("pin_verified");
-        setGeneratedPin(pin);
-        setPinInput("");
-        setPhase("show-pin");
-      } catch (e) {
-        const pin = generateLocalPin();
-        await AsyncStorage.setItem("local_verification_pin", pin);
-        await AsyncStorage.removeItem("pin_verified");
-        setGeneratedPin(pin);
-        setPinInput("");
-        setPhase("show-pin");
-      } finally {
-        setPinLoading(false);
-      }
-    } else if (phase === "verify" || phase === "locked") {
+    if (phase === "verify" || phase === "locked") {
       setPinLoading(true);
       try {
         const res = await apiVerifyPin(pinInput, token);
@@ -566,22 +540,7 @@ export default function DocumentTracker({ navigation }) {
             ? "Documents verify karne ke liye ek PIN set karein"
             : "Set a PIN to protect your documents"}
         </Text>
-        <TouchableOpacity
-          style={{ backgroundColor: colors.navyBlue, paddingVertical: 14, paddingHorizontal: 40, borderRadius: 25, opacity: pinLoading ? 0.6 : 1 }}
-          onPress={handlePinSubmit}
-          activeOpacity={0.7}
-          disabled={pinLoading}
-        >
-          {pinLoading ? (
-            <ActivityIndicator color="#FFF" />
-          ) : (
-            <Text style={{ color: "#FFF", fontSize: 16, fontWeight: "bold" }}>{lang === "hi" ? "Random PIN Generate Karein" : "Generate Random PIN"}</Text>
-          )}
-        </TouchableOpacity>
-        <View style={{ width: "100%", alignItems: "center", marginTop: 20 }}>
-          <Text style={{ color: colors.textSecondary, fontSize: 14, marginBottom: 10 }}>
-            {lang === "hi" ? "Ya phir apna PIN daalein:" : "Or set your own PIN:"}
-          </Text>
+        <View style={{ width: "100%", alignItems: "center" }}>
           <TextInput
             style={{ width: 220, height: 50, borderWidth: 2, borderColor: colors.navyBlue, borderRadius: 12, textAlign: "center", fontSize: 22, fontWeight: "bold", color: colors.text, backgroundColor: colors.card, letterSpacing: 8 }}
             keyboardType="number-pad"

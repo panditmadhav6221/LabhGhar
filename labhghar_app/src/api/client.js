@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const API_BASE = "https://labhghar.onrender.com/api";
+const API_BASE = process.env.EXPO_PUBLIC_API_URL || "https://labhghar.onrender.com/api";
 
 // =======================
 // Token Helper Functions
@@ -164,14 +164,6 @@ export async function forgotPassword(email, newPassword) {
       email,
       new_password: newPassword,
     }),
-  });
-}
-
-export async function generatePin(token) {
-  return request("/auth/generate-pin", {
-    method: "POST",
-    body: JSON.stringify({}),
-    token,
   });
 }
 

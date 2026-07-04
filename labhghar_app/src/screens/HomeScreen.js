@@ -414,9 +414,9 @@ const styles = StyleSheet.create({
   stripPart: { flex: 1 },
   headerBar: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 20,
+    paddingHorizontal: 40,
     paddingTop: 4,
     paddingTop: 12,
     paddingBottom: 16,
