@@ -4,6 +4,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 const API_BASE = process.env.EXPO_PUBLIC_API_URL || "https://labhghar.onrender.com/api";
 
 // =======================
+// Password Hashing (SHA-256)
+// =======================
+
+async function hashPassword(password) {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(password);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// =======================
 // Token Helper Functions
 // =======================
 
@@ -108,16 +120,24 @@ async function request(path, options = {}) {
 // =======================
 
 export async function signup(data) {
+  const hashedData = { ...data };
+  if (hashedData.password) {
+    hashedData.password = await hashPassword(hashedData.password);
+  }
   return request("/auth/signup", {
     method: "POST",
-    body: JSON.stringify(data),
+    body: JSON.stringify(hashedData),
   });
 }
 
 export async function login(data) {
+  const hashedData = { ...data };
+  if (hashedData.password) {
+    hashedData.password = await hashPassword(hashedData.password);
+  }
   const response = await request("/auth/login", {
     method: "POST",
-    body: JSON.stringify(data),
+    body: JSON.stringify(hashedData),
   });
 
   // Auto Save Token
@@ -150,8 +170,8 @@ export async function changePassword(oldPassword, newPassword, token) {
   return request("/auth/change-password", {
     method: "POST",
     body: JSON.stringify({
-      old_password: oldPassword,
-      new_password: newPassword,
+      old_password: await hashPassword(oldPassword),
+      new_password: await hashPassword(newPassword),
     }),
     token,
   });
@@ -162,7 +182,7 @@ export async function forgotPassword(email, newPassword) {
     method: "POST",
     body: JSON.stringify({
       email,
-      new_password: newPassword,
+      new_password: await hashPassword(newPassword),
     }),
   });
 }
