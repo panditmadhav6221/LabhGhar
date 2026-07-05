@@ -3,8 +3,13 @@ from typing import Optional
 from database import supabase
 from schemas import SchemeResponse
 from auth.dependencies import optional_user
+import time
 
 router = APIRouter(prefix="/api/schemes", tags=["schemes"])
+
+_schemes_cache = None
+_cache_time = 0
+CACHE_TTL = 300  # 5 minutes
 
 
 def scheme_from_row(s: dict, is_bookmarked: bool = False) -> SchemeResponse:
@@ -62,61 +67,59 @@ def get_schemes(
     occupation: Optional[str] = Query(None),
     current_user: Optional[dict] = Depends(optional_user),
 ):
-    query = supabase.table("schemes").select("*").eq("is_active", True)
+    global _schemes_cache, _cache_time
 
-    if category:
-        query = query.eq("category", category)
+    has_filters = any([category, state, age, search, gender, income, education,
+                       employment, scheme_type, minority, disability, marital_status,
+                       children, family_income, urban_rural, farmer_type, occupation])
 
-    if state:
-        query = query.or_(f"state.eq.national,state.eq.{state}")
+    if not has_filters and _schemes_cache and (time.time() - _cache_time) < CACHE_TTL:
+        schemes = _schemes_cache
+    else:
+        query = supabase.table("schemes").select("*").eq("is_active", True)
 
-    if age is not None:
-        query = query.gte("max_age", age)
+        if category:
+            query = query.eq("category", category)
+        if state:
+            query = query.or_(f"state.eq.national,state.eq.{state}")
+        if age is not None:
+            query = query.gte("max_age", age)
+        if gender and gender != "All":
+            query = query.or_(f"gender.eq.All,gender.eq.{gender}")
+        if education:
+            query = query.eq("education", education)
+        if employment:
+            query = query.eq("employment", employment)
+        if scheme_type:
+            query = query.eq("scheme_type", scheme_type)
+        if minority and minority != "No":
+            query = query.or_(f"minority.eq.No,minority.eq.{minority}")
+        if disability and disability != "No":
+            query = query.or_(f"disability.eq.Any,disability.eq.{disability}")
+        if marital_status and marital_status != "Any":
+            query = query.or_(f"marital_status.eq.Any,marital_status.eq.{marital_status}")
+        if children and children != "Any":
+            query = query.or_(f"children.eq.Any,children.eq.{children}")
+        if family_income:
+            query = query.or_(f"family_income.eq.Any,family_income.eq.{family_income}")
+        if urban_rural and urban_rural != "Any":
+            query = query.or_(f"urban_rural.eq.Any,urban_rural.eq.{urban_rural}")
+        if farmer_type and farmer_type != "Any":
+            query = query.or_(f"farmer_type.eq.Any,farmer_type.eq.{farmer_type}")
+        if occupation and occupation != "Any":
+            query = query.or_(f"occupation.eq.Any,occupation.eq.{occupation}")
+        if search:
+            query = query.or_(
+                f"title.ilike.%{search}%,title_hi.ilike.%{search}%,"
+                f"department.ilike.%{search}%,department_hi.ilike.%{search}%"
+            )
 
-    if gender and gender != "All":
-        query = query.or_(f"gender.eq.All,gender.eq.{gender}")
+        result = query.order("id").execute()
+        schemes = result.data
 
-    if education:
-        query = query.eq("education", education)
-
-    if employment:
-        query = query.eq("employment", employment)
-
-    if scheme_type:
-        query = query.eq("scheme_type", scheme_type)
-
-    if minority and minority != "No":
-        query = query.or_(f"minority.eq.No,minority.eq.{minority}")
-
-    if disability and disability != "No":
-        query = query.or_(f"disability.eq.Any,disability.eq.{disability}")
-
-    if marital_status and marital_status != "Any":
-        query = query.or_(f"marital_status.eq.Any,marital_status.eq.{marital_status}")
-
-    if children and children != "Any":
-        query = query.or_(f"children.eq.Any,children.eq.{children}")
-
-    if family_income:
-        query = query.or_(f"family_income.eq.Any,family_income.eq.{family_income}")
-
-    if urban_rural and urban_rural != "Any":
-        query = query.or_(f"urban_rural.eq.Any,urban_rural.eq.{urban_rural}")
-
-    if farmer_type and farmer_type != "Any":
-        query = query.or_(f"farmer_type.eq.Any,farmer_type.eq.{farmer_type}")
-
-    if occupation and occupation != "Any":
-        query = query.or_(f"occupation.eq.Any,occupation.eq.{occupation}")
-
-    if search:
-        query = query.or_(
-            f"title.ilike.%{search}%,title_hi.ilike.%{search}%,"
-            f"department.ilike.%{search}%,department_hi.ilike.%{search}%"
-        )
-
-    result = query.order("id").execute()
-    schemes = result.data
+        if not has_filters:
+            _schemes_cache = schemes
+            _cache_time = time.time()
 
     bookmarked_ids = set()
     if current_user:

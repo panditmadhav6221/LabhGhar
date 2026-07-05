@@ -294,36 +294,6 @@ export default function DocumentTracker({ navigation }) {
     if (phase === "verify" || phase === "locked") {
       setPinLoading(true);
       try {
-        const res = await apiVerifyPin(pinInput, token);
-        if (res.verified) {
-          const updatedUser = { ...user, pin_verified: true };
-          setUser(updatedUser);
-          await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
-          await AsyncStorage.setItem("pin_verified", "true");
-          setPhase("unlocked");
-          setPinInput("");
-          setWrongAttempts(0);
-        }
-      } catch (e) {
-        let errorMsg = e.message || "";
-        if (errorMsg.includes("Internet connection nahi hai")) {
-          const localPin = await AsyncStorage.getItem("local_verification_pin");
-          if (localPin === pinInput) {
-            const updatedUser = { ...user, pin_verified: true };
-            setUser(updatedUser);
-            await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
-            await AsyncStorage.setItem("pin_verified", "true");
-            setPhase("unlocked");
-            setPinInput("");
-            setWrongAttempts(0);
-            setPinLoading(false);
-            return;
-          }
-          Alert.alert(lang === "hi" ? "Internet Nahi Hai" : "No Internet", lang === "hi" ? "WiFi ya data on karein." : "Turn on WiFi or mobile data.");
-          setPinInput("");
-          setPinLoading(false);
-          return;
-        }
         const localPin = await AsyncStorage.getItem("local_verification_pin");
         if (localPin === pinInput) {
           const updatedUser = { ...user, pin_verified: true };
@@ -336,12 +306,22 @@ export default function DocumentTracker({ navigation }) {
           setPinLoading(false);
           return;
         }
-        if (errorMsg.includes("Server jawaab nahi de raha") || errorMsg.includes("Server start ho raha hai")) {
-          Alert.alert(lang === "hi" ? "Server Problem" : "Server Issue", lang === "hi" ? "Server slow hai. Thodi der baad try karein." : "Server is slow. Try again later.");
-          setPinInput("");
-          setPinLoading(false);
-          return;
-        }
+
+        try {
+          const res = await apiVerifyPin(pinInput, token);
+          if (res.verified) {
+            const updatedUser = { ...user, pin_verified: true };
+            setUser(updatedUser);
+            await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
+            await AsyncStorage.setItem("pin_verified", "true");
+            setPhase("unlocked");
+            setPinInput("");
+            setWrongAttempts(0);
+            setPinLoading(false);
+            return;
+          }
+        } catch (e) { }
+
         const attempts = wrongAttempts + 1;
         setWrongAttempts(attempts);
         setPinInput("");

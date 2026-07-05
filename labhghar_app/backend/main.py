@@ -2,7 +2,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from database import supabase
-from seed_data import seed_schemes
 from routes.auth import router as auth_router
 from routes.schemes import router as schemes_router
 from routes.bookmarks import router as bookmarks_router
@@ -10,7 +9,6 @@ from routes.bookmarks import router as bookmarks_router
 
 @asynccontextmanager
 async def lifespan(app):
-    seed_schemes(supabase)
     yield
 
 
@@ -37,6 +35,11 @@ def root():
 @app.get("/api/health")
 def health():
     return {"status": "ok", "version": "2.0"}
+
+
+@app.get("/api/ping")
+def ping():
+    return {"ping": "pong"}
 
 
 if __name__ == "__main__":

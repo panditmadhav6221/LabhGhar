@@ -11,6 +11,7 @@ import {
   Platform,
   Image,
   ActivityIndicator,
+  Modal,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -26,7 +27,7 @@ import CustomAlert from "../components/CustomAlert";
 export default function ProfileScreen({ navigation, route }) {
   const { colors, isDark, toggleTheme } = useContext(ThemeContext);
   const { t, lang, toggleLanguage } = useContext(LanguageContext);
-  const { user, token, logout, setUser } = useContext(AuthContext);
+  const { user, token, logout, setUser, savedAccounts, switchAccount, removeAccount } = useContext(AuthContext);
 
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
@@ -178,27 +179,53 @@ export default function ProfileScreen({ navigation, route }) {
     }
   };
 
+  const [showAccountModal, setShowAccountModal] = useState(false);
+
   const handleSwitchAccount = () => {
-    if (Platform.OS === "web") {
-      const confirm = window.confirm(
-        lang === "hi" ? "क्या आप दूसरे अकाउंट में लॉगिन करना चाहते हैं?" : "Do you want to login with another account?"
-      );
-      if (confirm) logout();
-    } else {
-      Alert.alert(
-        lang === "hi" ? "अकाउंट बदलें" : "Switch Account",
-        lang === "hi" ? "क्या आप दूसरे अकाउंट में लॉगिन करना चाहते हैं?" : "Do you want to login with another account?",
-        [
-          { text: lang === "hi" ? "नहीं" : "Cancel", style: "cancel" },
-          {
-            text: lang === "hi" ? "हाँ" : "Yes",
-            onPress: () => {
-              logout();
+    if (savedAccounts.length <= 1) {
+      if (Platform.OS === "web") {
+        const confirm = window.confirm(
+          lang === "hi" ? "क्या आप लॉगआउट करना चाहते हैं?" : "Do you want to logout?"
+        );
+        if (confirm) logout();
+      } else {
+        Alert.alert(
+          lang === "hi" ? "लॉगआउट" : "Logout",
+          lang === "hi" ? "क्या आप लॉगआउट करना चाहते हैं?" : "Do you want to logout?",
+          [
+            { text: lang === "hi" ? "नहीं" : "Cancel", style: "cancel" },
+            {
+              text: lang === "hi" ? "हाँ" : "Yes",
+              style: "destructive",
+              onPress: () => logout(),
             },
-          },
-        ]
-      );
+          ]
+        );
+      }
+    } else {
+      setShowAccountModal(true);
     }
+  };
+
+  const handleSelectAccount = async (account) => {
+    setShowAccountModal(false);
+    if (account.email === user?.email) return;
+    await switchAccount(account);
+  };
+
+  const handleRemoveAccount = (email) => {
+    Alert.alert(
+      lang === "hi" ? "अकाउंट हटाएं?" : "Remove Account?",
+      lang === "hi" ? "Yeh account save se hat jayega" : "This account will be removed from saved accounts",
+      [
+        { text: lang === "hi" ? "नहीं" : "Cancel", style: "cancel" },
+        {
+          text: lang === "hi" ? "हाँ" : "Yes",
+          style: "destructive",
+          onPress: () => removeAccount(email),
+        },
+      ]
+    );
   };
 
   const handleFindSchemes = () => {
@@ -512,6 +539,71 @@ export default function ProfileScreen({ navigation, route }) {
         type={alertType}
         onClose={() => setAlertVisible(false)}
       />
+
+      <Modal visible={showAccountModal} transparent animationType="slide" onRequestClose={() => setShowAccountModal(false)}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
+          <View style={{ backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: "70%", padding: 20 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+              <Text style={{ fontSize: 18, fontWeight: "bold", color: colors.text }}>
+                {lang === "hi" ? "अकाउंट बदलें" : "Switch Account"}
+              </Text>
+              <TouchableOpacity onPress={() => setShowAccountModal(false)}>
+                <Ionicons name="close" size={24} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: 400 }}>
+              {savedAccounts.map((account, index) => {
+                const isActive = account.email === user?.email;
+                const initials = (account.name || account.email || "?").charAt(0).toUpperCase();
+                return (
+                  <TouchableOpacity
+                    key={account.email + index}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      padding: 14,
+                      borderRadius: 12,
+                      marginBottom: 8,
+                      backgroundColor: isActive ? colors.navyBlue + "15" : colors.background,
+                      borderWidth: isActive ? 2 : 1,
+                      borderColor: isActive ? colors.navyBlue : colors.border,
+                    }}
+                    onPress={() => handleSelectAccount(account)}
+                    activeOpacity={0.7}
+                    disabled={isActive}
+                  >
+                    <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.navyBlue, alignItems: "center", justifyContent: "center", marginRight: 12 }}>
+                      <Text style={{ color: "#FFF", fontSize: 18, fontWeight: "bold" }}>{initials}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 15, fontWeight: "600", color: colors.text }}>{account.name || "User"}</Text>
+                      <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2 }}>{account.email}</Text>
+                    </View>
+                    {isActive && (
+                      <Ionicons name="checkmark-circle" size={22} color={colors.navyBlue} />
+                    )}
+                    {!isActive && (
+                      <TouchableOpacity onPress={() => handleRemoveAccount(account.email)} style={{ padding: 4 }}>
+                        <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                      </TouchableOpacity>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={{ marginTop: 12, paddingVertical: 14, borderRadius: 10, backgroundColor: colors.navyBlue, alignItems: "center" }}
+              onPress={() => { setShowAccountModal(false); logout(); }}
+            >
+              <Text style={{ color: "#FFF", fontSize: 15, fontWeight: "700" }}>
+                {lang === "hi" ? "Naya Account Login" : "Login with New Account"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
     </SafeAreaView>
   );

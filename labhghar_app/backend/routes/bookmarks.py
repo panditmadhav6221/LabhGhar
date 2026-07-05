@@ -18,11 +18,17 @@ def get_bookmarks(current_user: dict = Depends(get_current_user)):
         .execute()
     )
 
+    if not bm_result.data:
+        return []
+
+    scheme_ids = [b["scheme_id"] for b in bm_result.data]
+    s_result = supabase.table("schemes").select("*").in_("id", scheme_ids).execute()
+    schemes_map = {s["id"]: s for s in s_result.data}
+
     result = []
     for b in bm_result.data:
-        s_result = supabase.table("schemes").select("*").eq("id", b["scheme_id"]).execute()
-        if s_result.data:
-            s = s_result.data[0]
+        s = schemes_map.get(b["scheme_id"])
+        if s:
             result.append(
                 BookmarkResponse(
                     id=b["id"],
@@ -37,6 +43,19 @@ def get_bookmarks(current_user: dict = Depends(get_current_user)):
                         department=s["department"],
                         department_hi=s.get("department_hi"),
                         max_age=s["max_age"],
+                        gender=s.get("gender", "All"),
+                        income=s.get("income", ""),
+                        education=s.get("education", ""),
+                        employment=s.get("employment", ""),
+                        scheme_type=s.get("scheme_type", ""),
+                        minority=s.get("minority", "No"),
+                        disability=s.get("disability", "No"),
+                        marital_status=s.get("marital_status", "Any"),
+                        children=s.get("children", "Any"),
+                        family_income=s.get("family_income", "LIG"),
+                        urban_rural=s.get("urban_rural", "Any"),
+                        farmer_type=s.get("farmer_type", "Any"),
+                        occupation=s.get("occupation", "Any"),
                         description=s["description"],
                         description_hi=s.get("description_hi"),
                         documents=s.get("documents") or [],

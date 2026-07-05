@@ -359,12 +359,12 @@ export default function SchemeListScreen({ route, navigation }) {
 
       {loading ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="search-outline" size={60} color={colors.textMuted} />
+          <ActivityIndicator size="large" color={colors.navyBlue} />
           <Text style={[styles.emptyTitle, { color: colors.textSecondary, marginTop: 15 }]}>
-            {t.noSchemes}
+            {lang === "hi" ? "Schemes load ho rahi hain..." : "Loading schemes..."}
           </Text>
           <Text style={[styles.emptyText, { color: colors.textMuted, marginTop: 8 }]}>
-            {t.noSchemesDesc}
+            {lang === "hi" ? "Thoda intezaar karein" : "Please wait a moment"}
           </Text>
         </View>
       ) : (
@@ -372,8 +372,19 @@ export default function SchemeListScreen({ route, navigation }) {
           data={schemes}
           renderItem={renderScheme}
           keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={schemes.length === 0 ? styles.emptyContainer : styles.listContent}
           showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <View style={{ alignItems: "center" }}>
+              <Ionicons name="search-outline" size={60} color={colors.textMuted} />
+              <Text style={[styles.emptyTitle, { color: colors.textSecondary, marginTop: 15 }]}>
+                {t.noSchemes}
+              </Text>
+              <Text style={[styles.emptyText, { color: colors.textMuted, marginTop: 8 }]}>
+                {t.noSchemesDesc}
+              </Text>
+            </View>
+          }
         />
       )}
     </SafeAreaView>

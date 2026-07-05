@@ -17,7 +17,11 @@ const API_BASE = "https://labhghar.onrender.com/api";
 
 function ServerPinger() {
   useEffect(() => {
-    fetch(`${API_BASE}/schemes?limit=1`, { method: "HEAD" }).catch(() => {});
+    fetch(`${API_BASE}/ping`).catch(() => {});
+    const interval = setInterval(() => {
+      fetch(`${API_BASE}/ping`).catch(() => {});
+    }, 10 * 60 * 1000);
+    return () => clearInterval(interval);
   }, []);
   return null;
 }
