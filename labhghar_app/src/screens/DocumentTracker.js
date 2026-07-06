@@ -168,6 +168,11 @@ export default function DocumentTracker({ navigation }) {
     (async () => {
       const docs = await AsyncStorage.getItem("userDocuments");
       if (docs) setDocuments(JSON.parse(docs));
+      const pinVerified = await AsyncStorage.getItem("pin_verified");
+      if (pinVerified === "true") {
+        setPhase("unlocked");
+        return;
+      }
       const localPin = await AsyncStorage.getItem("local_verification_pin");
       const serverPin = user?.verification_pin;
       if (localPin || serverPin) {

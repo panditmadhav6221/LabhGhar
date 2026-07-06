@@ -69,6 +69,7 @@ export default function SignupScreen({ navigation }) {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [gender, setGender] = useState("");
   const [category, setCategory] = useState("");
   const [age, setAge] = useState("");
   const [state, setState] = useState("");
@@ -115,6 +116,10 @@ export default function SignupScreen({ navigation }) {
       showAlert(t.signup, "Dono password alag hain. Dobara try karein");
       return false;
     }
+    if (!gender) {
+      showAlert(t.signup, "Apna ling chunein (Male/Female/Other)");
+      return false;
+    }
     if (!category) {
       showAlert(t.signup, "Apni category chunein (General/OBC/SC/ST)");
       return false;
@@ -144,6 +149,7 @@ export default function SignupScreen({ navigation }) {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         password,
+        gender,
         category,
         age: parseInt(age, 10),
         state,
@@ -336,6 +342,38 @@ export default function SignupScreen({ navigation }) {
                 keyboardType="phone-pad"
                 maxLength={10}
               />
+            </View>
+
+            <Text style={[styles.label, { color: colors.text }]}>{t.gender || "Gender"}</Text>
+            <View style={styles.genderRow}>
+              {["Male", "Female", "Other"].map((g) => (
+                <TouchableOpacity
+                  key={g}
+                  style={[
+                    styles.genderButton,
+                    {
+                      backgroundColor: gender === g ? colors.navyBlue : colors.background,
+                      borderColor: gender === g ? colors.navyBlue : colors.border,
+                    },
+                  ]}
+                  onPress={() => setGender(g)}
+                >
+                  <Ionicons
+                    name={g === "Male" ? "male-outline" : g === "Female" ? "female-outline" : "people-outline"}
+                    size={18}
+                    color={gender === g ? "#FFFFFF" : colors.textMuted}
+                  />
+                  <Text
+                    style={{
+                      color: gender === g ? "#FFFFFF" : colors.text,
+                      fontSize: 13,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {g === "Male" ? (t.male || "Male") : g === "Female" ? (t.female || "Female") : (t.other || "Other")}
+                  </Text>
+                </TouchableOpacity>
+              ))}
             </View>
 
             <Text style={[styles.label, { color: colors.text }]}>{t.password || "Password"}</Text>
@@ -639,6 +677,21 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     marginLeft: 10,
+  },
+  genderRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 14,
+  },
+  genderButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 12,
+    gap: 6,
   },
   pickerButton: {
     flexDirection: "row",

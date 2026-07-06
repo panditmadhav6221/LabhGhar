@@ -5,6 +5,8 @@ from database import supabase
 from routes.auth import router as auth_router
 from routes.schemes import router as schemes_router
 from routes.bookmarks import router as bookmarks_router
+from routes.updates import router as updates_router
+from routes.scraper import router as scraper_router
 
 
 @asynccontextmanager
@@ -25,6 +27,8 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(schemes_router)
 app.include_router(bookmarks_router)
+app.include_router(updates_router)
+app.include_router(scraper_router)
 
 
 @app.get("/")

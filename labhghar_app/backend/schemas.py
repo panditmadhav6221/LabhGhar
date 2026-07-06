@@ -12,6 +12,7 @@ class UserSignup(BaseModel):
     category: str
     age: int
     state: str
+    gender: str
 
 
 class UserLogin(BaseModel):

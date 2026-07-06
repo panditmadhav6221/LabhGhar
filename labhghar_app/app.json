@@ -4,7 +4,7 @@
     "slug": "labhghar_app",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/labhgarh_logo_v1.png",
+    "icon": "./assets/main-app-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
@@ -12,9 +12,9 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/labhgarh_logo_v1.png",
+        "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/labhgarh_logo_v1.png"
+        "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "com.panditmadhav.labhghar"
     },
@@ -22,7 +22,7 @@
       "favicon": "./assets/favicon.png"
     },
     "splash": {
-      "image": "./assets/labhgarh_logo_v1.png",
+      "image": "./assets/main-app-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#E6F4FE"
     },

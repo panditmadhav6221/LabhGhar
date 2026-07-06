@@ -7,3 +7,5 @@ pydantic[email]
 python-dotenv
 bcrypt==4.2.1
 supabase
+requests
+beautifulsoup4

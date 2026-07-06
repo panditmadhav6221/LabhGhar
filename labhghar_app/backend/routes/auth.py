@@ -74,6 +74,7 @@ def signup(data: UserSignup):
         "category": data.category,
         "age": data.age,
         "state": data.state,
+        "gender": data.gender,
         "language": "en",
     }
 

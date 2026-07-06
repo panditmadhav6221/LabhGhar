@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Crypto from "expo-crypto";
 
 const API_BASE = process.env.EXPO_PUBLIC_API_URL || "https://labhghar.onrender.com/api";
 
@@ -8,11 +9,10 @@ const API_BASE = process.env.EXPO_PUBLIC_API_URL || "https://labhghar.onrender.c
 // =======================
 
 async function hashPassword(password) {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(password);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+  return await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    password
+  );
 }
 
 // =======================
@@ -240,4 +240,34 @@ export async function removeBookmark(id, token) {
     method: "DELETE",
     token,
   });
+}
+
+// =======================
+// GOVT UPDATES
+// =======================
+
+export async function getGovtUpdates(filters = {}) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") {
+      params.append(key, value);
+    }
+  });
+  return request(`/updates${params.toString() ? "?" + params : ""}`);
+}
+
+export async function refreshGovtUpdates() {
+  return request("/updates/refresh", { method: "POST" });
+}
+
+// =======================
+// SCRAPER (Admin)
+// =======================
+
+export async function scrapeSchemes(token) {
+  return request("/scrape/schemes", { method: "POST", token });
+}
+
+export async function deactivateExpiredSchemes(token) {
+  return request("/scrape/deactivate-expired", { method: "POST", token });
 }
