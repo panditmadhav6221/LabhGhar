@@ -21,8 +21,11 @@ import * as ImagePicker from "expo-image-picker";
 import { ThemeContext } from "../context/ThemeContext";
 import { LanguageContext } from "../context/LanguageContext";
 import { AuthContext } from "../context/AuthContext";
-import { verifyPin as apiVerifyPin } from "../api/client";
 import * as ImageManipulator from "expo-image-manipulator";
+import useSecurity from "../security/useSecurity";
+import SecuritySetupScreen from "../security/SecuritySetupScreen";
+import SecurityVerifyScreen from "../security/SecurityVerifyScreen";
+import ForgetPinScreen from "../security/ForgetPinScreen";
 
 const DOC_TYPES = [
   { key: "aadhaar", icon: "finger-print", color: "#FF6B6B", titleHi: "Aadhaar Card", titleEn: "Aadhaar Card", validYears: 0 },
@@ -138,17 +141,9 @@ export default function DocumentTracker({ navigation }) {
   const { colors } = React.useContext(ThemeContext);
   const { lang } = React.useContext(LanguageContext);
   const { user, token, setUser } = useContext(AuthContext);
+  const security = useSecurity();
 
   const [phase, setPhase] = useState("loading");
-  const [pinInput, setPinInput] = useState("");
-  const [generatedPin, setGeneratedPin] = useState("");
-  const [wrongAttempts, setWrongAttempts] = useState(0);
-  const [lockedTimer, setLockedTimer] = useState(0);
-  const [isLocked, setIsLocked] = useState(false);
-  const [pinLoading, setPinLoading] = useState(false);
-  const [customPin, setCustomPin] = useState("");
-  const pinInputRef = useRef(null);
-
   const [documents, setDocuments] = useState([]);
 
   const [showAddModal, setShowAddModal] = useState(false);
@@ -168,37 +163,16 @@ export default function DocumentTracker({ navigation }) {
     (async () => {
       const docs = await AsyncStorage.getItem("userDocuments");
       if (docs) setDocuments(JSON.parse(docs));
-      const pinVerified = await AsyncStorage.getItem("pin_verified");
-      if (pinVerified === "true") {
-        setPhase("unlocked");
-        return;
-      }
-      const localPin = await AsyncStorage.getItem("local_verification_pin");
-      const serverPin = user?.verification_pin;
-      if (localPin || serverPin) {
-        setPhase("verify");
-      } else {
+
+      if (security.loading) return;
+
+      if (!security.isSetup) {
         setPhase("setup");
+      } else {
+        setPhase("verify");
       }
     })();
-  }, [user]);
-
-  useEffect(() => {
-    if (lockedTimer > 0) {
-      const t = setTimeout(() => setLockedTimer(lockedTimer - 1), 1000);
-      return () => clearTimeout(t);
-    }
-    if (lockedTimer === 0 && isLocked) {
-      setIsLocked(false);
-      setWrongAttempts(0);
-    }
-  }, [lockedTimer, isLocked]);
-
-  useEffect(() => {
-    if ((phase === "setup" || phase === "verify" || phase === "locked") && !isLocked) {
-      setTimeout(() => pinInputRef.current?.focus(), 300);
-    }
-  }, [phase, isLocked]);
+  }, [user, security.loading, security.isSetup]);
 
   // Naye DigiLocker States aur function handlers start hote hain:
   const handleDigiLockerNext = () => {
@@ -287,95 +261,6 @@ export default function DocumentTracker({ navigation }) {
   const saveDocs = async (docs) => {
     setDocuments(docs);
     await AsyncStorage.setItem("userDocuments", JSON.stringify(docs));
-  };
-
-  const handlePinSubmit = async () => {
-    if (isLocked || pinLoading) return;
-    if (pinInput.length < 6 && phase !== "set-custom") {
-      Alert.alert(lang === "hi" ? "Truti" : "Error", lang === "hi" ? "6 digit ka PIN daalein" : "Enter 6-digit PIN");
-      return;
-    }
-
-    if (phase === "verify" || phase === "locked") {
-      setPinLoading(true);
-      try {
-        const localPin = await AsyncStorage.getItem("local_verification_pin");
-        if (localPin === pinInput) {
-          const updatedUser = { ...user, pin_verified: true };
-          setUser(updatedUser);
-          await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
-          await AsyncStorage.setItem("pin_verified", "true");
-          setPhase("unlocked");
-          setPinInput("");
-          setWrongAttempts(0);
-          setPinLoading(false);
-          return;
-        }
-
-        try {
-          const res = await apiVerifyPin(pinInput, token);
-          if (res.verified) {
-            const updatedUser = { ...user, pin_verified: true };
-            setUser(updatedUser);
-            await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
-            await AsyncStorage.setItem("pin_verified", "true");
-            setPhase("unlocked");
-            setPinInput("");
-            setWrongAttempts(0);
-            setPinLoading(false);
-            return;
-          }
-        } catch (e) { }
-
-        const attempts = wrongAttempts + 1;
-        setWrongAttempts(attempts);
-        setPinInput("");
-        if (attempts >= 5) {
-          setIsLocked(true);
-          setLockedTimer(60);
-          Alert.alert(lang === "hi" ? "Locked!" : "Locked!", lang === "hi" ? "5 galat attempts. 60 second wait karein." : "5 wrong attempts. Wait 60 seconds.");
-        } else {
-          Alert.alert(lang === "hi" ? "Galat PIN" : "Wrong PIN", lang === "hi" ? `${5 - attempts} baar aur try kar sakte hain` : `${5 - attempts} attempts remaining`);
-        }
-      } finally {
-        setPinLoading(false);
-      }
-      setTimeout(() => pinInputRef.current?.focus(), 200);
-    }
-  };
-
-  const handleConfirmPinSeen = () => {
-    setPinInput("");
-    setPhase("verify");
-    setTimeout(() => pinInputRef.current?.focus(), 200);
-  };
-
-  const handleResetPin = () => {
-    Alert.alert(
-      lang === "hi" ? "PIN Reset?" : "Reset PIN?",
-      lang === "hi" ? "Purana PIN hata kar naya set karenge" : "Remove old PIN and set new one",
-      [
-        { text: lang === "hi" ? "Nahi" : "Cancel", style: "cancel" },
-        {
-          text: lang === "hi" ? "Haan" : "Yes",
-          style: "destructive",
-          onPress: async () => {
-            await AsyncStorage.removeItem("local_verification_pin");
-            await AsyncStorage.removeItem("pin_verified");
-            if (user?.pin_verified) {
-              const updatedUser = { ...user, verification_pin: null, pin_verified: false };
-              setUser(updatedUser);
-              await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
-            }
-            setPhase("setup");
-            setPinInput("");
-            setGeneratedPin("");
-            setWrongAttempts(0);
-            setIsLocked(false);
-          },
-        },
-      ]
-    );
   };
 
   const addDocument = () => {
@@ -512,157 +397,15 @@ export default function DocumentTracker({ navigation }) {
   if (phase === "loading") return null;
 
   if (phase === "setup") {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-        <StatusBar barStyle={colors.navyBlue === "#000080" ? "light-content" : "dark-content"} backgroundColor={colors.navyBlue} />
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 30 }}>
-        <Ionicons name="shield-checkmark" size={80} color={colors.navyBlue} />
-        <Text style={[styles.headerTitle, { color: colors.text, marginTop: 20, textAlign: "center" }]}>
-          {lang === "hi" ? "Document Verification PIN" : "Document Verification PIN"}
-        </Text>
-        <Text style={[styles.headerSub, { color: colors.textSecondary, marginTop: 10, textAlign: "center", marginBottom: 30 }]}>
-          {lang === "hi"
-            ? "Documents verify karne ke liye ek PIN set karein"
-            : "Set a PIN to protect your documents"}
-        </Text>
-        <View style={{ width: "100%", alignItems: "center" }}>
-          <TextInput
-            style={{ width: 220, height: 50, borderWidth: 2, borderColor: colors.navyBlue, borderRadius: 12, textAlign: "center", fontSize: 22, fontWeight: "bold", color: colors.text, backgroundColor: colors.card, letterSpacing: 8 }}
-            keyboardType="number-pad"
-            maxLength={6}
-            secureTextEntry
-            value={customPin}
-            onChangeText={setCustomPin}
-            placeholder="------"
-            placeholderTextColor={colors.textMuted}
-          />
-          <TouchableOpacity
-            style={{ marginTop: 12, backgroundColor: colors.navyBlue + "20", paddingVertical: 10, paddingHorizontal: 30, borderRadius: 25, borderWidth: 1, borderColor: colors.navyBlue, opacity: customPin.length < 6 ? 0.5 : 1 }}
-            onPress={async () => {
-              if (customPin.length < 6) return;
-              await AsyncStorage.setItem("local_verification_pin", customPin);
-              await AsyncStorage.removeItem("pin_verified");
-              setGeneratedPin(customPin);
-              setCustomPin("");
-              setPinInput("");
-              setPhase("show-pin");
-            }}
-            activeOpacity={0.7}
-            disabled={customPin.length < 6}
-          >
-            <Text style={{ color: colors.navyBlue, fontSize: 14, fontWeight: "bold" }}>{lang === "hi" ? "Yeh PIN Set Karein" : "Set This PIN"}</Text>
-          </TouchableOpacity>
-        </View>
-        <TouchableOpacity style={{ marginTop: 24 }} onPress={() => navigation.goBack()}>
-          <Text style={{ color: colors.navyBlue, fontSize: 14 }}>{lang === "hi" ? "Wapas Jayein" : "Go Back"}</Text>
-        </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
+    return <SecuritySetupScreen navigation={navigation} onSetupComplete={() => setPhase("verify")} />;
   }
 
-  if (phase === "show-pin") {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-        <StatusBar barStyle={colors.navyBlue === "#000080" ? "light-content" : "dark-content"} backgroundColor={colors.navyBlue} />
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 30 }}>
-        <Ionicons name="key" size={80} color="#FF9800" />
-        <Text style={[styles.headerTitle, { color: colors.text, marginTop: 20, textAlign: "center" }]}>
-          {lang === "hi" ? "Aapka Unique PIN" : "Your Unique PIN"}
-        </Text>
-        <Text style={[styles.headerSub, { color: colors.textSecondary, marginTop: 10, textAlign: "center", marginBottom: 20 }]}>
-          {lang === "hi"
-            ? "Yeh PIN yaad rakhein — document verify karte waqt chahiye"
-            : "Note this PIN — you'll need it to verify documents"}
-        </Text>
-        <View style={{ backgroundColor: colors.card, paddingVertical: 20, paddingHorizontal: 40, borderRadius: 16, borderWidth: 2, borderColor: "#FF9800" }}>
-          <Text style={{ fontSize: 36, fontWeight: "bold", color: colors.text, letterSpacing: 12, textAlign: "center" }}>
-            {generatedPin}
-          </Text>
-        </View>
-        <TouchableOpacity
-          style={{ marginTop: 30, backgroundColor: colors.navyBlue, paddingVertical: 14, paddingHorizontal: 40, borderRadius: 25 }}
-          onPress={handleConfirmPinSeen}
-          activeOpacity={0.7}
-        >
-          <Text style={{ color: "#FFF", fontSize: 16, fontWeight: "bold" }}>{lang === "hi" ? "Yaad Kar Liya — Aage Badhein" : "Noted — Continue"}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={{ marginTop: 24 }} onPress={() => navigation.goBack()}>
-          <Text style={{ color: colors.navyBlue, fontSize: 14 }}>{lang === "hi" ? "Wapas Jayein" : "Go Back"}</Text>
-        </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
+  if (phase === "verify") {
+    return <SecurityVerifyScreen navigation={navigation} onVerified={() => setPhase("unlocked")} onForgetPin={() => setPhase("forget-pin")} />;
   }
 
-  if (phase === "verify" || (phase === "locked" && !isLocked)) {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-        <StatusBar barStyle={colors.navyBlue === "#000080" ? "light-content" : "dark-content"} backgroundColor={colors.navyBlue} />
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 30 }}>
-        <Ionicons name={isLocked ? "lock-closed" : "lock-open"} size={80} color={isLocked ? "#F44336" : colors.navyBlue} />
-        <Text style={[styles.headerTitle, { color: colors.text, marginTop: 20, textAlign: "center" }]}>
-          {lang === "hi" ? "PIN Daalein" : "Enter PIN"}
-        </Text>
-        <Text style={[styles.headerSub, { color: colors.textSecondary, marginTop: 10, textAlign: "center", marginBottom: 30 }]}>
-          {lang === "hi" ? "6-digit PIN daalein documents unlock karne ke liye" : "Enter 6-digit PIN to unlock documents"}
-        </Text>
-        <TextInput
-          ref={pinInputRef}
-          style={{ width: 220, height: 55, borderWidth: 2, borderColor: colors.navyBlue, borderRadius: 12, textAlign: "center", fontSize: 28, fontWeight: "bold", color: colors.text, backgroundColor: colors.card, letterSpacing: 10 }}
-          keyboardType="number-pad"
-          maxLength={6}
-          secureTextEntry
-          value={pinInput}
-          onChangeText={setPinInput}
-          onSubmitEditing={handlePinSubmit}
-          placeholder={lang === "hi" ? "PIN daalein" : "Enter PIN"}
-          placeholderTextColor={colors.textMuted}
-        />
-        <TouchableOpacity
-          style={{ marginTop: 20, backgroundColor: colors.navyBlue, paddingVertical: 12, paddingHorizontal: 40, borderRadius: 25, opacity: pinLoading ? 0.6 : 1 }}
-          onPress={handlePinSubmit}
-          activeOpacity={0.7}
-          disabled={pinLoading}
-        >
-          {pinLoading ? (
-            <ActivityIndicator color="#FFF" />
-          ) : (
-            <Text style={{ color: "#FFF", fontSize: 16, fontWeight: "bold" }}>{lang === "hi" ? "Unlock" : "Unlock"}</Text>
-          )}
-        </TouchableOpacity>
-        <View style={{ flexDirection: "row", gap: 24, marginTop: 24 }}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Text style={{ color: colors.navyBlue, fontSize: 14 }}>{lang === "hi" ? "Wapas" : "Back"}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={handleResetPin}>
-            <Text style={{ color: "#F44336", fontSize: 14 }}>{lang === "hi" ? "PIN Bhool Gaya?" : "Forgot PIN?"}</Text>
-          </TouchableOpacity>
-        </View>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (phase === "locked" && isLocked) {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-        <StatusBar barStyle={colors.navyBlue === "#000080" ? "light-content" : "dark-content"} backgroundColor={colors.navyBlue} />
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 30 }}>
-        <Ionicons name="lock-closed" size={80} color="#F44336" />
-        <Text style={[styles.headerTitle, { color: colors.text, marginTop: 20, textAlign: "center" }]}>
-          {lang === "hi" ? "Locked!" : "Locked!"}
-        </Text>
-        <Text style={[styles.headerSub, { color: colors.textSecondary, marginTop: 10, textAlign: "center", marginBottom: 30 }]}>
-          {lang === "hi" ? `${lockedTimer} second wait karein...` : `Wait ${lockedTimer} seconds...`}
-        </Text>
-        <Text style={{ fontSize: 48, fontWeight: "bold", color: "#F44336" }}>{lockedTimer}s</Text>
-        <TouchableOpacity style={{ marginTop: 24 }} onPress={() => navigation.goBack()}>
-          <Text style={{ color: colors.navyBlue, fontSize: 14 }}>{lang === "hi" ? "Wapas Jayein" : "Go Back"}</Text>
-        </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
+  if (phase === "forget-pin") {
+    return <ForgetPinScreen navigation={navigation} onResetComplete={() => setPhase("unlocked")} />;
   }
 
   return (

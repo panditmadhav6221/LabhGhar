@@ -21,6 +21,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ThemeContext } from "../context/ThemeContext";
 import { LanguageContext } from "../context/LanguageContext";
 import { AuthContext } from "../context/AuthContext";
+import { NotificationsContext } from "../context/NotificationsContext";
 
 const { width } = Dimensions.get("window");
 
@@ -28,6 +29,7 @@ export default function HomeScreen({ navigation }) {
   const { colors, isDark, toggleTheme } = React.useContext(ThemeContext);
   const { t, lang, toggleLanguage } = React.useContext(LanguageContext);
   const { user, logout } = React.useContext(AuthContext);
+  const { unreadCount } = React.useContext(NotificationsContext);
   const [menuVisible, setMenuVisible] = useState(false);
   const [visitorCount, setVisitorCount] = useState(0);
 
@@ -110,7 +112,19 @@ export default function HomeScreen({ navigation }) {
               <Text style={styles.headerSubtitle}>{lang === "hi" ? "भारत सरकार की योजनाएं" : "Government of India Schemes"}</Text>
             </View>
           </View>
-          {/* Header Actions removed to be placed at the bottom */}
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.headerActionBtn}
+              onPress={() => navigation.navigate("Notifications")}
+            >
+              <Ionicons name="notifications" size={22} color="#FFF" />
+              {unreadCount > 0 && (
+                <View style={styles.headerBadge}>
+                  <Text style={styles.headerBadgeText}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
       </LinearGradient>
 
@@ -138,6 +152,15 @@ export default function HomeScreen({ navigation }) {
                 }}
               />
             )}
+            <MenuItem
+              icon="notifications-outline"
+              label={lang === "hi" ? "Notifications" : "Notifications"}
+              colors={colors}
+              onPress={() => {
+                setMenuVisible(false);
+                navigation.navigate("Notifications");
+              }}
+            />
             <MenuItem
               icon="globe-outline"
               label={lang === "hi" ? "Bhasha" : "Language"}
@@ -441,6 +464,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  headerBadge: {
+    position: "absolute",
+    top: -2,
+    right: -2,
+    backgroundColor: "#F44336",
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+  },
+  headerBadgeText: { fontSize: 10, fontWeight: "bold", color: "#FFF" },
   profileImage: { width: 36, height: 36, borderRadius: 18 },
 
   // Menu

@@ -12,6 +12,7 @@ SplashScreen.preventAutoHideAsync();
 import { ThemeProvider, ThemeContext } from "./src/context/ThemeContext";
 import { LanguageProvider, LanguageContext } from "./src/context/LanguageContext";
 import { AuthProvider, AuthContext } from "./src/context/AuthContext";
+import { NotificationsProvider } from "./src/context/NotificationsContext";
 
 const API_BASE = "https://labhghar.onrender.com/api";
 
@@ -41,6 +42,10 @@ import AppInfoScreen from "./src/screens/AppInfoScreen";
 import FilterScreen from "./src/screens/FilterScreen";
 import PrivacyPolicyScreen from "./src/screens/PrivacyPolicyScreen";
 import TermsConditionsScreen from "./src/screens/TermsConditionsScreen";
+import SecuritySetupScreen from "./src/security/SecuritySetupScreen";
+import SecurityVerifyScreen from "./src/security/SecurityVerifyScreen";
+import ForgetPinScreen from "./src/security/ForgetPinScreen";
+import NotificationsScreen from "./src/screens/NotificationsScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -115,11 +120,15 @@ function AppNavigator() {
         <Stack.Screen name="Bookmarks" component={BookmarksScreen} />
         <Stack.Screen name="InfoScreen" component={InfoScreen} />
         <Stack.Screen name="DocumentTracker" component={DocumentTracker} />
+        <Stack.Screen name="SecuritySetup" component={SecuritySetupScreen} />
+        <Stack.Screen name="SecurityVerify" component={SecurityVerifyScreen} />
+        <Stack.Screen name="ForgetPin" component={ForgetPinScreen} />
         <Stack.Screen name="GovtUpdates" component={GovtUpdates} />
         <Stack.Screen name="AppInfo" component={AppInfoScreen} />
         <Stack.Screen name="FilterScreen" component={FilterScreen} />
         <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
         <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} />
       </Stack.Navigator>
     </AuthGuard>
   );
@@ -154,11 +163,13 @@ export default function App() {
       <ThemeProvider>
         <LanguageProvider>
           <AuthProvider>
-            <StatusBar barStyle="light-content" backgroundColor="#000080" />
-            <ServerPinger />
-            <NavigationContainer>
-              <AppNavigator />
-            </NavigationContainer>
+            <NotificationsProvider>
+              <StatusBar barStyle="light-content" backgroundColor="#000080" />
+              <ServerPinger />
+              <NavigationContainer>
+                <AppNavigator />
+              </NavigationContainer>
+            </NotificationsProvider>
           </AuthProvider>
         </LanguageProvider>
       </ThemeProvider>

@@ -271,3 +271,31 @@ export async function scrapeSchemes(token) {
 export async function deactivateExpiredSchemes(token) {
   return request("/scrape/deactivate-expired", { method: "POST", token });
 }
+
+// =======================
+// NOTIFICATIONS
+// =======================
+
+export async function getNotifications(token) {
+  return request("/notifications", { token });
+}
+
+export async function markNotificationRead(id, token) {
+  return request(`/notifications/${id}/read`, { method: "PUT", token });
+}
+
+export async function markAllNotificationsRead(token) {
+  return request("/notifications/read-all", { method: "PUT", token });
+}
+
+export async function deleteNotification(id, token) {
+  return request(`/notifications/${id}`, { method: "DELETE", token });
+}
+
+export async function registerPushToken(pushToken, platform, token) {
+  return request("/notifications/register-push", {
+    method: "POST",
+    body: JSON.stringify({ token: pushToken, platform }),
+    token,
+  });
+}
