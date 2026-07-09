@@ -22,7 +22,7 @@ const PIN_LENGTH = 6;
 export default function SecuritySetupScreen({ navigation, onSetupComplete }) {
   const { colors } = useContext(ThemeContext);
   const { lang } = useContext(LanguageContext);
-  const { setupPin, setupSecurityQuestions } = useSecurity();
+  const { setupPin, setupSecurityQuestions, biometricAvailable, biometricEnabled, enableBiometric } = useSecurity();
 
   const [step, setStep] = useState("pin");
   const [pin, setPin] = useState("");
@@ -115,13 +115,7 @@ export default function SecuritySetupScreen({ navigation, onSetupComplete }) {
     try {
       await setupPin(pin);
       await setupSecurityQuestions(selectedQuestions);
-      Alert.alert(
-        lang === "hi" ? "Safalta!" : "Success!",
-        lang === "hi"
-          ? "Aapka PIN aur security questions set ho gaye hain"
-          : "Your PIN and security questions have been set up",
-        [{ text: "OK", onPress: () => onSetupComplete && onSetupComplete() }]
-      );
+      setStep("biometric");
     } catch (error) {
       Alert.alert(
         lang === "hi" ? "Truti" : "Error",
@@ -130,6 +124,23 @@ export default function SecuritySetupScreen({ navigation, onSetupComplete }) {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleBiometricEnable = async () => {
+    if (!biometricAvailable) {
+      onSetupComplete && onSetupComplete();
+      return;
+    }
+    setLoading(true);
+    try {
+      await enableBiometric();
+    } catch (e) {}
+    setLoading(false);
+    onSetupComplete && onSetupComplete();
+  };
+
+  const handleBiometricSkip = () => {
+    onSetupComplete && onSetupComplete();
   };
 
   const renderPinStep = () => (
@@ -314,6 +325,66 @@ export default function SecuritySetupScreen({ navigation, onSetupComplete }) {
     </View>
   );
 
+  const renderBiometricStep = () => (
+    <View style={styles.stepContainer}>
+      <View style={[styles.iconContainer, { backgroundColor: "#9C27B015" }]}>
+        <Ionicons name={biometricEnabled ? "finger-print" : "finger-print-outline"} size={60} color="#9C27B0" />
+      </View>
+      <Text style={[styles.title, { color: colors.text }]}>
+        {lang === "hi" ? "Biometric Lock" : "Biometric Lock"}
+      </Text>
+      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+        {biometricAvailable
+          ? lang === "hi"
+            ? "Fingerprint ya Face ID se documents ko turant unlock karein"
+            : "Unlock documents instantly with Fingerprint or Face ID"
+          : lang === "hi"
+            ? "Aapke device par biometric uplabdh nahi hai"
+            : "Biometric not available on your device"}
+      </Text>
+
+      {biometricAvailable && (
+        <View style={[styles.biometricInfo, { backgroundColor: colors.navyBlue + "10", borderColor: colors.navyBlue + "20" }]}>
+          <Ionicons name="shield-checkmark" size={24} color={colors.navyBlue} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.biometricInfoTitle, { color: colors.text }]}>
+              {lang === "hi" ? "Surakshit aur Tez" : "Secure & Fast"}
+            </Text>
+            <Text style={[styles.biometricInfoSub, { color: colors.textSecondary }]}>
+              {lang === "hi"
+                ? "PIN dalne ki zaroorat nahi, sirf ungli lagayein"
+                : "No need to enter PIN, just touch your finger"}
+            </Text>
+          </View>
+        </View>
+      )}
+
+      <View style={styles.btnRow}>
+        <TouchableOpacity
+          style={[styles.backBtn, { borderColor: colors.navyBlue }]}
+          onPress={handleBiometricSkip}
+        >
+          <Text style={[styles.backBtnText, { color: colors.navyBlue }]}>
+            {lang === "hi" ? "Abhi Nahi" : "Skip"}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.nextBtn, { flex: 1, backgroundColor: loading ? colors.textMuted + "40" : "#9C27B0" }]}
+          onPress={handleBiometricEnable}
+          disabled={loading || !biometricAvailable}
+        >
+          {loading ? (
+            <ActivityIndicator color="#FFF" />
+          ) : (
+            <Text style={[styles.nextBtnText, { color: "#FFF" }]}>
+              {lang === "hi" ? "Enable Karein" : "Enable"}
+            </Text>
+          )}
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="light-content" backgroundColor={colors.navyBlue} />
@@ -328,14 +399,14 @@ export default function SecuritySetupScreen({ navigation, onSetupComplete }) {
       </LinearGradient>
 
       <View style={styles.progressContainer}>
-        {["pin", "confirm-pin", "questions"].map((s, i) => (
+        {["pin", "confirm-pin", "questions", "biometric"].map((s, i) => (
           <View
             key={s}
             style={[
               styles.progressDot,
               {
                 backgroundColor:
-                  step === s ? colors.navyBlue : i < ["pin", "confirm-pin", "questions"].indexOf(step) ? colors.navyBlue : colors.textMuted + "40",
+                  step === s ? colors.navyBlue : i < ["pin", "confirm-pin", "questions", "biometric"].indexOf(step) ? colors.navyBlue : colors.textMuted + "40",
               },
             ]}
           />
@@ -346,6 +417,7 @@ export default function SecuritySetupScreen({ navigation, onSetupComplete }) {
         {step === "pin" && renderPinStep()}
         {step === "confirm-pin" && renderConfirmPinStep()}
         {step === "questions" && renderQuestionsStep()}
+        {step === "biometric" && renderBiometricStep()}
       </ScrollView>
     </SafeAreaView>
   );
