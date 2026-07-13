@@ -46,6 +46,25 @@ import SecuritySetupScreen from "./src/security/SecuritySetupScreen";
 import SecurityVerifyScreen from "./src/security/SecurityVerifyScreen";
 import ForgetPinScreen from "./src/security/ForgetPinScreen";
 import NotificationsScreen from "./src/screens/NotificationsScreen";
+import EligibilityCheckerScreen from "./src/screens/EligibilityCheckerScreen";
+import SearchScreen from "./src/screens/SearchScreen";
+import ProfileCompletionScreen from "./src/screens/ProfileCompletionScreen";
+import CategoriesScreen from "./src/screens/CategoriesScreen";
+import ApplyTrackingScreen from "./src/screens/ApplyTrackingScreen";
+import SettingsScreen from "./src/screens/SettingsScreen";
+import CalendarScreen from "./src/screens/CalendarScreen";
+import DashboardScreen from "./src/screens/DashboardScreen";
+import SchemeComparisonScreen from "./src/screens/SchemeComparisonScreen";
+import FeedbackScreen from "./src/screens/FeedbackScreen";
+import ReferralScreen from "./src/screens/ReferralScreen";
+import DownloadCenterScreen from "./src/screens/DownloadCenterScreen";
+import ScholarshipTrackerScreen from "./src/screens/ScholarshipTrackerScreen";
+import VersionUpdateScreen from "./src/screens/VersionUpdateScreen";
+import StateDashboardScreen from "./src/screens/StateDashboardScreen";
+import LifeEventScreen from "./src/screens/LifeEventScreen";
+import NearbyServicesScreen from "./src/screens/NearbyServicesScreen";
+import AIChatScreen from "./src/screens/AIChatScreen";
+import EventDetailScreen from "./src/screens/EventDetailScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -129,6 +148,25 @@ function AppNavigator() {
         <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
         <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
+        <Stack.Screen name="EligibilityChecker" component={EligibilityCheckerScreen} />
+        <Stack.Screen name="Search" component={SearchScreen} />
+        <Stack.Screen name="ProfileCompletion" component={ProfileCompletionScreen} />
+        <Stack.Screen name="Categories" component={CategoriesScreen} />
+        <Stack.Screen name="ApplyTracking" component={ApplyTrackingScreen} />
+        <Stack.Screen name="Settings" component={SettingsScreen} />
+        <Stack.Screen name="Calendar" component={CalendarScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="Dashboard" component={DashboardScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="SchemeComparison" component={SchemeComparisonScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="Feedback" component={FeedbackScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="Referral" component={ReferralScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="DownloadCenter" component={DownloadCenterScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="ScholarshipTracker" component={ScholarshipTrackerScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="VersionUpdate" component={VersionUpdateScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="StateDashboard" component={StateDashboardScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="LifeEvent" component={LifeEventScreen} options={{ headerShown: false }} />
+<Stack.Screen name="NearbyServices" component={NearbyServicesScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="AIChat" component={AIChatScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="EventDetail" component={EventDetailScreen} options={{ headerShown: false }} />
       </Stack.Navigator>
     </AuthGuard>
   );

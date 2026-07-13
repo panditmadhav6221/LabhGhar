@@ -2,11 +2,29 @@ from fastapi import APIRouter, HTTPException, Depends
 from database import supabase
 from schemas import BookmarkCreate, BookmarkResponse, SchemeResponse
 from auth.dependencies import get_current_user
+from routes.schemes import scheme_from_row
 
 router = APIRouter(prefix="/api/bookmarks", tags=["bookmarks"])
 
 
-@router.get("", response_model=list[BookmarkResponse])
+def _build_bookmark_response(bookmark_row: dict, scheme_row: dict) -> BookmarkResponse:
+    """Build a BookmarkResponse from database rows."""
+    return BookmarkResponse(
+        id=bookmark_row["id"],
+        scheme=scheme_from_row(scheme_row, is_bookmarked=True),
+        created_at=bookmark_row["created_at"],
+    )
+
+
+def _get_scheme_or_404(scheme_id: int) -> dict:
+    """Fetch a scheme by ID or raise 404."""
+    result = supabase.table("schemes").select("*").eq("id", scheme_id).execute()
+    if not result.data:
+        raise HTTPException(status_code=404, detail="Scheme nahi mili")
+    return result.data[0]
+
+
+@router.get("")
 def get_bookmarks(current_user: dict = Depends(get_current_user)):
     user_id = current_user["id"]
 
@@ -29,63 +47,38 @@ def get_bookmarks(current_user: dict = Depends(get_current_user)):
     for b in bm_result.data:
         s = schemes_map.get(b["scheme_id"])
         if s:
-            result.append(
-                BookmarkResponse(
-                    id=b["id"],
-                    scheme=SchemeResponse(
-                        id=s["id"],
-                        title=s["title"],
-                        title_hi=s.get("title_hi"),
-                        category=s["category"],
-                        state=s.get("state", "national"),
-                        benefit=s["benefit"],
-                        benefit_hi=s.get("benefit_hi"),
-                        department=s["department"],
-                        department_hi=s.get("department_hi"),
-                        max_age=s["max_age"],
-                        gender=s.get("gender", "All"),
-                        income=s.get("income", ""),
-                        education=s.get("education", ""),
-                        employment=s.get("employment", ""),
-                        scheme_type=s.get("scheme_type", ""),
-                        minority=s.get("minority", "No"),
-                        disability=s.get("disability", "No"),
-                        marital_status=s.get("marital_status", "Any"),
-                        children=s.get("children", "Any"),
-                        family_income=s.get("family_income", "LIG"),
-                        urban_rural=s.get("urban_rural", "Any"),
-                        farmer_type=s.get("farmer_type", "Any"),
-                        occupation=s.get("occupation", "Any"),
-                        description=s["description"],
-                        description_hi=s.get("description_hi"),
-                        documents=s.get("documents") or [],
-                        official_link=s.get("official_link"),
-                        apply_link=s.get("apply_link"),
-                        is_bookmarked=True,
-                    ),
-                    created_at=b["created_at"],
-                )
-            )
+            result.append(_build_bookmark_response(b, s))
     return result
 
 
-@router.post("", response_model=BookmarkResponse)
+@router.get("/count")
+def get_bookmark_count(current_user: dict = Depends(get_current_user)):
+    user_id = current_user["id"]
+    result = (
+        supabase.table("bookmarks")
+        .select("id", count="exact")
+        .eq("user_id", user_id)
+        .execute()
+    )
+    return {"count": result.count or 0}
+
+
+@router.post("")
 def add_bookmark(data: BookmarkCreate, current_user: dict = Depends(get_current_user)):
     user_id = current_user["id"]
 
     existing = (
         supabase.table("bookmarks")
-        .select("id")
+        .select("id, created_at")
         .eq("user_id", user_id)
         .eq("scheme_id", data.scheme_id)
         .execute()
     )
     if existing.data:
-        raise HTTPException(status_code=400, detail="Pehle se bookmarked hai")
+        scheme = _get_scheme_or_404(data.scheme_id)
+        return _build_bookmark_response(existing.data[0], scheme)
 
-    s_result = supabase.table("schemes").select("*").eq("id", data.scheme_id).execute()
-    if not s_result.data:
-        raise HTTPException(status_code=404, detail="Scheme nahi mili")
+    scheme = _get_scheme_or_404(data.scheme_id)
 
     bm_result = (
         supabase.table("bookmarks")
@@ -93,31 +86,7 @@ def add_bookmark(data: BookmarkCreate, current_user: dict = Depends(get_current_
         .execute()
     )
 
-    bookmark = bm_result.data[0]
-    s = s_result.data[0]
-
-    return BookmarkResponse(
-        id=bookmark["id"],
-        scheme=SchemeResponse(
-            id=s["id"],
-            title=s["title"],
-            title_hi=s.get("title_hi"),
-            category=s["category"],
-            state=s.get("state", "national"),
-            benefit=s["benefit"],
-            benefit_hi=s.get("benefit_hi"),
-            department=s["department"],
-            department_hi=s.get("department_hi"),
-            max_age=s["max_age"],
-            description=s["description"],
-            description_hi=s.get("description_hi"),
-            documents=s.get("documents") or [],
-            official_link=s.get("official_link"),
-            apply_link=s.get("apply_link"),
-            is_bookmarked=True,
-        ),
-        created_at=bookmark["created_at"],
-    )
+    return _build_bookmark_response(bm_result.data[0], scheme)
 
 
 @router.delete("/{scheme_id}")
@@ -135,4 +104,11 @@ def remove_bookmark(scheme_id: int, current_user: dict = Depends(get_current_use
         raise HTTPException(status_code=404, detail="Bookmark nahi mila")
 
     supabase.table("bookmarks").delete().eq("user_id", user_id).eq("scheme_id", scheme_id).execute()
-    return {"message": "Bookmark hataya gaya"}
+    return {"message": "Bookmark hataya gaya", "removed": True}
+
+
+@router.delete("")
+def clear_all_bookmarks(current_user: dict = Depends(get_current_user)):
+    user_id = current_user["id"]
+    supabase.table("bookmarks").delete().eq("user_id", user_id).execute()
+    return {"message": "Sab bookmarks hataye gaye", "removed_all": True}

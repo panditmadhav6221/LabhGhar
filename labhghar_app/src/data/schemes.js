@@ -645,7 +645,17 @@ const schemes = [
   },
 ];
 
-export default schemes;
+const enrichedSchemes = schemes.map((s) => ({
+  ...s,
+  start_date: s.start_date || null,
+  last_date_to_apply: s.last_date_to_apply || null,
+  status: s.status || "open",
+  scheme_level: s.scheme_level || "central",
+  source: s.source || "local",
+  last_updated_at: s.last_updated_at || null,
+}));
+
+export default enrichedSchemes;
 
 export const CATEGORIES = ["General", "OBC", "SC", "ST"];
 

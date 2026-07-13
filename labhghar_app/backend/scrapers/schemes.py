@@ -4,7 +4,7 @@ import re
 import time
 import json
 from typing import List, Dict, Optional
-from datetime import datetime
+from datetime import datetime, date
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
@@ -23,6 +23,68 @@ def _safe_request(url: str, timeout: int = 15) -> Optional[requests.Response]:
         return resp
     except Exception:
         return None
+
+
+def parse_date_from_text(text: str) -> Optional[str]:
+    """Extract date from text and return as ISO date string (YYYY-MM-DD)."""
+    if not text:
+        return None
+    text = text.strip()
+
+    # Pattern: "31 March 2026" or "31st March 2026"
+    month_names = {
+        "january": "01", "february": "02", "march": "03", "april": "04",
+        "may": "05", "june": "06", "july": "07", "august": "08",
+        "september": "09", "october": "10", "november": "11", "december": "12",
+    }
+    pattern1 = r'(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})'
+    match = re.search(pattern1, text, re.IGNORECASE)
+    if match:
+        day = match.group(1).zfill(2)
+        month = month_names[match.group(2).lower()]
+        year = match.group(3)
+        return f"{year}-{month}-{day}"
+
+    # Pattern: "31/03/2026" or "03-31-2026"
+    pattern2 = r'(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})'
+    match = re.search(pattern2, text)
+    if match:
+        parts = re.split(r'[/\-]', match.group(0))
+        if len(parts) == 3:
+            # Assume DD/MM/YYYY (Indian format)
+            day, month, year = parts[0].zfill(2), parts[1].zfill(2), parts[2]
+            if int(month) > 12:
+                day, month = month, day
+            return f"{year}-{month}-{day}"
+
+    # Pattern: "2026-03-31"
+    pattern3 = r'(\d{4})-(\d{1,2})-(\d{1,2})'
+    match = re.search(pattern3, text)
+    if match:
+        return match.group(0)
+
+    return None
+
+
+def _detect_scheme_level(text: str) -> str:
+    """Detect if scheme is central or state government."""
+    text_lower = text.lower()
+    state_keywords = [
+        "state government", "rajya sarkar", "state scheme", "state level",
+        "municipal", "corporation", "panchayat", "district",
+    ]
+    central_keywords = [
+        "central government", "kendriya sarkar", "prime minister", "pm ",
+        "president", "ministry of", "govt of india", "government of india",
+        "national", "central scheme", "central level",
+    ]
+    for kw in central_keywords:
+        if kw in text_lower:
+            return "central"
+    for kw in state_keywords:
+        if kw in text_lower:
+            return "state"
+    return "central"
 
 
 def scrape_india_gov_schemes() -> List[Dict]:
@@ -51,10 +113,14 @@ def scrape_india_gov_schemes() -> List[Dict]:
                 desc = desc_el.get_text(strip=True) if desc_el else ""
                 dept_el = item.select_one(".views-field-field-ministry, .ministry, .department")
                 dept = dept_el.get_text(strip=True) if dept_el else "Government of India"
+
+                full_text = title + " " + desc
+                today = date.today()
+
                 schemes.append({
                     "title": title[:150],
                     "title_hi": title[:150],
-                    "category": _categorize_scheme(title + " " + desc),
+                    "category": _categorize_scheme(full_text),
                     "state": "national",
                     "benefit": desc[:200] if desc else title,
                     "benefit_hi": desc[:200] if desc else title,
@@ -65,7 +131,7 @@ def scrape_india_gov_schemes() -> List[Dict]:
                     "income": "",
                     "education": "",
                     "employment": "",
-                    "scheme_type": _get_scheme_type(title + " " + desc),
+                    "scheme_type": _get_scheme_type(full_text),
                     "minority": "No",
                     "disability": "Any",
                     "marital_status": "Any",
@@ -81,6 +147,9 @@ def scrape_india_gov_schemes() -> List[Dict]:
                     "apply_link": link,
                     "is_active": True,
                     "source": "india.gov.in",
+                    "start_date": str(today),
+                    "last_date_to_apply": None,
+                    "scheme_level": _detect_scheme_level(full_text),
                 })
             if schemes:
                 break
@@ -105,6 +174,8 @@ def scrape_pib_schemes() -> List[Dict]:
                 link = item.get("href", "") if item.name == "a" else ""
                 if link and not link.startswith("http"):
                     link = "https://pib.gov.in" + link
+
+                today = date.today()
                 schemes.append({
                     "title": text[:150],
                     "title_hi": text[:150],
@@ -135,6 +206,9 @@ def scrape_pib_schemes() -> List[Dict]:
                     "apply_link": link or "https://pib.gov.in",
                     "is_active": True,
                     "source": "pib.gov.in",
+                    "start_date": str(today),
+                    "last_date_to_apply": None,
+                    "scheme_level": _detect_scheme_level(text),
                 })
         schemes = schemes[:10]
     except Exception:
@@ -158,6 +232,8 @@ def scrape_nrega_schemes() -> List[Dict]:
                 link = item.get("href", "") if item.name == "a" else ""
                 if link and not link.startswith("http"):
                     link = "https://nrega.nic.in" + link
+
+                today = date.today()
                 schemes.append({
                     "title": text[:150],
                     "title_hi": text[:150],
@@ -188,6 +264,9 @@ def scrape_nrega_schemes() -> List[Dict]:
                     "apply_link": link or "https://nrega.nic.in",
                     "is_active": True,
                     "source": "nrega.nic.in",
+                    "start_date": str(today),
+                    "last_date_to_apply": None,
+                    "scheme_level": "central",
                 })
         schemes = schemes[:8]
     except Exception:

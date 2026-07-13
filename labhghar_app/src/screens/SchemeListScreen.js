@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import {
   View,
   Text,
   FlatList,
   TouchableOpacity,
+  Pressable,
   StyleSheet,
   TextInput,
   Alert,
@@ -113,8 +115,54 @@ export default function SchemeListScreen({ route, navigation }) {
   const [search, setSearch] = useState("");
   const [bookmarkLoading, setBookmarkLoading] = useState({});
   const [offline, setOffline] = useState(false);
+  const [sortBy, setSortBy] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
 
   const searchTimer = useRef(null);
+
+  const SORT_OPTIONS = [
+    { key: "recently_launched", label: lang === "hi" ? "नई योजना" : "New" },
+    { key: "last_date", label: lang === "hi" ? "आखिरी तारीख" : "Last Date" },
+    { key: "central", label: lang === "hi" ? "केंद्र" : "Central" },
+    { key: "state", label: lang === "hi" ? "राज्य" : "State" },
+  ];
+
+  const STATUS_OPTIONS = [
+    { key: "", label: lang === "hi" ? "सभी" : "All", color: colors.navyBlue },
+    { key: "open", label: lang === "hi" ? "खुली है" : "Open", color: colors.green },
+    { key: "closing_soon", label: lang === "hi" ? "बंद होने वाली" : "Closing Soon", color: "#f59e0b" },
+    { key: "recently_launched", label: lang === "hi" ? "नई शुरू" : "New", color: colors.navyBlue },
+  ];
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case "open": return colors.green;
+      case "closing_soon": return "#f59e0b";
+      case "recently_launched": return colors.navyBlue;
+      case "closed": return colors.danger || "#ef4444";
+      default: return colors.textMuted;
+    }
+  };
+
+  const getStatusLabel = (status) => {
+    switch (status) {
+      case "open": return lang === "hi" ? "खुली है" : "Open";
+      case "closing_soon": return lang === "hi" ? "बंद होने वाली" : "Closing Soon";
+      case "recently_launched": return lang === "hi" ? "नई शुरू" : "Newly Launched";
+      case "closed": return lang === "hi" ? "बंद" : "Closed";
+      default: return lang === "hi" ? "खुली है" : "Open";
+    }
+  };
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return null;
+    try {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric" });
+    } catch {
+      return dateStr;
+    }
+  };
 
   const fetchSchemes = useCallback(
     async (searchValue) => {
@@ -140,6 +188,8 @@ export default function SchemeListScreen({ route, navigation }) {
             urbanRural: userUrbanRural !== "Any" ? userUrbanRural : undefined,
             farmerType: userFarmerType !== "Any" ? userFarmerType : undefined,
             occupation: userOccupation !== "Any" ? userOccupation : undefined,
+            sort: sortBy || undefined,
+            statusFilter: statusFilter || undefined,
           },
           token || ""
         );
@@ -180,9 +230,11 @@ export default function SchemeListScreen({ route, navigation }) {
     [userCategory, userAge, userState, userGender, userIncome, userEducation, userEmployment, userSchemeType, userMinority, userDisability, userMaritalStatus, userChildren, userFamilyIncome, userUrbanRural, userFarmerType, userOccupation, token]
   );
 
-  useEffect(() => {
-    fetchSchemes("");
-  }, [fetchSchemes]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchSchemes("");
+    }, [fetchSchemes])
+  );
 
   const handleSearch = (text) => {
     setSearch(text);
@@ -202,21 +254,33 @@ export default function SchemeListScreen({ route, navigation }) {
       Alert.alert(t.login, t.loginToBookmark);
       return;
     }
+    const wasBookmarked = scheme.is_bookmarked;
     setBookmarkLoading((prev) => ({ ...prev, [scheme.id]: true }));
+
+    // Optimistic update
+    setSchemes((prev) =>
+      prev.map((s) =>
+        s.id === scheme.id
+          ? { ...s, is_bookmarked: !s.is_bookmarked }
+          : s
+      )
+    );
+
     try {
-      if (scheme.is_bookmarked) {
+      if (wasBookmarked) {
         await api.removeBookmark(scheme.id, token);
       } else {
         await api.addBookmark(scheme.id, token);
       }
+    } catch (err) {
+      // Rollback on error
       setSchemes((prev) =>
         prev.map((s) =>
           s.id === scheme.id
-            ? { ...s, is_bookmarked: !s.is_bookmarked }
+            ? { ...s, is_bookmarked: wasBookmarked }
             : s
         )
       );
-    } catch (err) {
       Alert.alert(
         lang === "hi" ? "त्रुटि" : "Error",
         lang === "hi" ? "Bookmark update nahi ho paya" : "Could not update bookmark"
@@ -231,62 +295,103 @@ export default function SchemeListScreen({ route, navigation }) {
       lang === "hi" ? item.title_hi || item.title : item.title;
     const benefit =
       lang === "hi" ? item.benefit_hi || item.benefit : item.benefit;
+    const statusColor = getStatusColor(item.status);
+    const statusLabel = getStatusLabel(item.status);
+    const launchDate = formatDate(item.start_date);
+    const lastDate = formatDate(item.last_date_to_apply);
 
     return (
-      <TouchableOpacity
-        style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
-        onPress={() =>
-          navigation.navigate("SchemeDetail", {
-            scheme: item,
-            isBookmarked: item.is_bookmarked,
-          })
-        }
-        activeOpacity={0.7}
-      >
-        <View style={styles.cardHeader}>
-          <View style={[styles.deptBadge, { backgroundColor: colors.navyBlue + "15" }]}>
-            <Text style={[styles.deptText, { color: colors.navyBlue }]}>
-              {item.department}
-            </Text>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <TouchableOpacity
+          onPress={() =>
+            navigation.navigate("SchemeDetail", {
+              scheme: item,
+              isBookmarked: item.is_bookmarked,
+            })
+          }
+          activeOpacity={0.7}
+          style={{ flex: 1 }}
+        >
+          <View style={styles.cardHeader}>
+            <View style={[styles.deptBadge, { backgroundColor: colors.navyBlue + "15" }]}>
+              <Text style={[styles.deptText, { color: colors.navyBlue }]}>
+                {item.department}
+              </Text>
+            </View>
+            <View style={styles.cardHeaderRight}>
+              <Text style={[styles.ageLimit, { color: colors.textMuted }]}>
+                {t.ageLimit}: {item.maxAge !== undefined ? item.maxAge : item.max_age}+
+              </Text>
+              <View style={[styles.statusBadge, { backgroundColor: statusColor + "18" }]}>
+                <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
+                <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
+              </View>
+            </View>
           </View>
-          <Text style={[styles.ageLimit, { color: colors.textMuted }]}>
-            {t.ageLimit}: {item.maxAge !== undefined ? item.maxAge : item.max_age}+
-          </Text>
-        </View>
 
-        <Text style={[styles.schemeTitle, { color: colors.text }]}>{title}</Text>
+          <Text style={[styles.schemeTitle, { color: colors.text }]}>{title}</Text>
 
-        <View style={styles.benefitRow}>
-          <Ionicons name="gift" size={16} color={colors.green} />
-          <Text style={[styles.benefitText, { color: colors.green }]}>{benefit}</Text>
-        </View>
+          <View style={styles.benefitRow}>
+            <Ionicons name="gift" size={16} color={colors.green} />
+            <Text style={[styles.benefitText, { color: colors.green }]}>{benefit}</Text>
+          </View>
 
-        <View style={styles.cardFooter}>
-          <Text style={[styles.categoryTag, { color: colors.navyBlue, backgroundColor: colors.navyBlue + "15" }]}>
-            {item.category}
-          </Text>
-          <View style={styles.footerRight}>
-            <TouchableOpacity
-              onPress={() => toggleBookmark(item)}
-              disabled={!!bookmarkLoading[item.id]}
-              style={styles.bookmarkBtn}
-            >
-              {bookmarkLoading[item.id] ? (
-                <ActivityIndicator size="small" color={colors.danger} />
-              ) : (
-                <Ionicons
-                  name={item.is_bookmarked ? "heart" : "heart-outline"}
-                  size={22}
-                  color={item.is_bookmarked ? colors.danger : colors.textMuted}
-                />
+          {(launchDate || lastDate) && (
+            <View style={styles.dateRow}>
+              {launchDate && (
+                <View style={styles.dateItem}>
+                  <Ionicons name="rocket-outline" size={12} color={colors.navyBlue} />
+                  <Text style={[styles.dateText, { color: colors.textMuted }]}>
+                    {lang === "hi" ? "शुरू" : "Launch"}: {launchDate}
+                  </Text>
+                </View>
               )}
-            </TouchableOpacity>
-            <Text style={[styles.viewMore, { color: colors.textSecondary }]}>
-              {t.viewDetails} →
-            </Text>
+              {lastDate && (
+                <View style={styles.dateItem}>
+                  <Ionicons name="time-outline" size={12} color={statusColor} />
+                  <Text style={[styles.dateText, { color: statusColor }]}>
+                    {lang === "hi" ? "आखिरी तारीख" : "Last Date"}: {lastDate}
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+
+          <View style={styles.cardFooter}>
+            <View style={styles.cardFooterLeft}>
+              <Text style={[styles.categoryTag, { color: colors.navyBlue, backgroundColor: colors.navyBlue + "15" }]}>
+                {item.category}
+              </Text>
+              {item.scheme_level && (
+                <Text style={[styles.levelTag, { color: colors.green, backgroundColor: colors.green + "15" }]}>
+                  {item.scheme_level === "central" ? (lang === "hi" ? "केंद्र" : "Central") : (lang === "hi" ? "राज्य" : "State")}
+                </Text>
+              )}
+            </View>
+            <View style={styles.footerRight}>
+              <Text style={[styles.viewMore, { color: colors.textSecondary }]}>
+                {t.viewDetails} →
+              </Text>
+            </View>
           </View>
-        </View>
-      </TouchableOpacity>
+        </TouchableOpacity>
+        <Pressable
+          onPress={() => toggleBookmark(item)}
+          disabled={!!bookmarkLoading[item.id]}
+          style={styles.bookmarkBtnAbsolute}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          {bookmarkLoading[item.id] ? (
+            <ActivityIndicator size="small" color={colors.danger} />
+          ) : (
+            <Ionicons
+              name={item.is_bookmarked ? "heart" : "heart-outline"}
+              size={22}
+              color={item.is_bookmarked ? colors.danger : colors.textMuted}
+            />
+          )}
+        </Pressable>
+      </View>
     );
   };
 
@@ -346,6 +451,77 @@ export default function SchemeListScreen({ route, navigation }) {
             <Ionicons name="close-circle" size={20} color={colors.textMuted} />
           </TouchableOpacity>
         )}
+      </View>
+
+      <View style={styles.filterBar}>
+        <FlatList
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          data={STATUS_OPTIONS}
+          keyExtractor={(item) => item.key}
+          contentContainerStyle={styles.filterChipsContainer}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                {
+                  backgroundColor: statusFilter === item.key ? item.color : colors.card,
+                  borderColor: statusFilter === item.key ? item.color : colors.border,
+                },
+              ]}
+              onPress={() => {
+                setStatusFilter(item.key === statusFilter ? "" : item.key);
+                setTimeout(() => fetchSchemes(search), 50);
+              }}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  { color: statusFilter === item.key ? "#fff" : colors.text },
+                ]}
+              >
+                {item.label}
+              </Text>
+            </TouchableOpacity>
+          )}
+        />
+        <View style={styles.sortDivider} />
+        <FlatList
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          data={SORT_OPTIONS}
+          keyExtractor={(item) => item.key}
+          contentContainerStyle={styles.filterChipsContainer}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                {
+                  backgroundColor: sortBy === item.key ? colors.saffron : colors.card,
+                  borderColor: sortBy === item.key ? colors.saffron : colors.border,
+                },
+              ]}
+              onPress={() => {
+                setSortBy(item.key === sortBy ? "" : item.key);
+                setTimeout(() => fetchSchemes(search), 50);
+              }}
+            >
+              <Ionicons
+                name={item.key === sortBy ? "checkmark-circle" : "swap-vertical"}
+                size={14}
+                color={sortBy === item.key ? "#fff" : colors.textMuted}
+              />
+              <Text
+                style={[
+                  styles.filterChipText,
+                  { color: sortBy === item.key ? "#fff" : colors.text },
+                ]}
+              >
+                {item.label}
+              </Text>
+            </TouchableOpacity>
+          )}
+        />
       </View>
 
       {offline && (
@@ -431,6 +607,7 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 12,
     padding: 14,
+    paddingRight: 48,
     marginBottom: 12,
     borderWidth: 1,
     elevation: 2,
@@ -438,9 +615,31 @@ const styles = StyleSheet.create({
   cardHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
     marginBottom: 10,
   },
+  cardHeaderRight: { alignItems: "flex-end", gap: 4 },
+  statusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    gap: 4,
+  },
+  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  statusText: { fontSize: 9, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.3 },
+  dateRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    marginBottom: 10,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(0,0,0,0.05)",
+  },
+  dateItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  dateText: { fontSize: 10, fontWeight: "600" },
   deptBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
   deptText: { fontSize: 10, fontWeight: "bold" },
   ageLimit: { fontSize: 10, fontWeight: "600" },
@@ -452,6 +651,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
+  cardFooterLeft: { flexDirection: "row", alignItems: "center", gap: 6 },
   categoryTag: {
     fontSize: 11,
     fontWeight: "bold",
@@ -459,12 +659,49 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 6,
   },
+  levelTag: {
+    fontSize: 10,
+    fontWeight: "700",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
   footerRight: { flexDirection: "row", alignItems: "center", gap: 10 },
   bookmarkBtn: { padding: 4 },
+  bookmarkBtnAbsolute: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    padding: 6,
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.05)",
+    zIndex: 10,
+  },
   viewMore: { fontSize: 11, fontWeight: "600" },
 
   // Empty
   emptyContainer: { flex: 1, alignItems: "center", justifyContent: "center", padding: 40 },
   emptyTitle: { fontSize: 16, fontWeight: "bold" },
   emptyText: { fontSize: 13, textAlign: "center", lineHeight: 20 },
+
+  // Filter/Sort Bar
+  filterBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    gap: 4,
+  },
+  filterChipsContainer: { gap: 6 },
+  filterChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    gap: 4,
+  },
+  filterChipText: { fontSize: 11, fontWeight: "600" },
+  sortDivider: { width: 1, height: 20, backgroundColor: "rgba(0,0,0,0.1)", marginHorizontal: 4 },
 });

@@ -449,4 +449,7 @@ const styles = StyleSheet.create({
   questionOptionText: { fontSize: 12, lineHeight: 18 },
   answerLabel: { fontSize: 13, fontWeight: "600", marginBottom: 6 },
   answerInput: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
+  biometricInfo: { flexDirection: "row", alignItems: "center", gap: 12, width: "100%", paddingHorizontal: 16, paddingVertical: 14, borderRadius: 14, borderWidth: 1, marginBottom: 20 },
+  biometricInfoTitle: { fontSize: 14, fontWeight: "700" },
+  biometricInfoSub: { fontSize: 12, marginTop: 2, lineHeight: 16 },
 });

@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Query, HTTPException, Depends
-from typing import Optional
+from typing import Optional, List
 from database import supabase
 from schemas import SchemeResponse
 from auth.dependencies import optional_user
+from datetime import date, timedelta
 import time
 
 router = APIRouter(prefix="/api/schemes", tags=["schemes"])
@@ -12,7 +13,35 @@ _cache_time = 0
 CACHE_TTL = 300  # 5 minutes
 
 
+def compute_scheme_status(s: dict) -> str:
+    """Dynamically compute status based on dates."""
+    today = date.today()
+    last_date_str = s.get("last_date_to_apply")
+    start_date_str = s.get("start_date")
+
+    if last_date_str:
+        try:
+            last_date = date.fromisoformat(str(last_date_str))
+            if last_date < today:
+                return "closed"
+            if (last_date - today).days <= 14:
+                return "closing_soon"
+        except (ValueError, TypeError):
+            pass
+
+    if start_date_str:
+        try:
+            start_date = date.fromisoformat(str(start_date_str))
+            if (today - start_date).days <= 30:
+                return "recently_launched"
+        except (ValueError, TypeError):
+            pass
+
+    return "open"
+
+
 def scheme_from_row(s: dict, is_bookmarked: bool = False) -> SchemeResponse:
+    status = s.get("status") or compute_scheme_status(s)
     return SchemeResponse(
         id=s["id"],
         title=s["title"],
@@ -43,6 +72,12 @@ def scheme_from_row(s: dict, is_bookmarked: bool = False) -> SchemeResponse:
         official_link=s.get("official_link"),
         apply_link=s.get("apply_link"),
         is_bookmarked=is_bookmarked,
+        start_date=str(s.get("start_date")) if s.get("start_date") else None,
+        last_date_to_apply=str(s.get("last_date_to_apply")) if s.get("last_date_to_apply") else None,
+        status=status,
+        scheme_level=s.get("scheme_level", "central"),
+        last_updated_at=str(s.get("last_updated_at")) if s.get("last_updated_at") else None,
+        source=s.get("source", ""),
     )
 
 
@@ -65,18 +100,25 @@ def get_schemes(
     urban_rural: Optional[str] = Query(None),
     farmer_type: Optional[str] = Query(None),
     occupation: Optional[str] = Query(None),
+    sort: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query(None),
+    scheme_level: Optional[str] = Query(None),
     current_user: Optional[dict] = Depends(optional_user),
 ):
     global _schemes_cache, _cache_time
 
     has_filters = any([category, state, age, search, gender, income, education,
                        employment, scheme_type, minority, disability, marital_status,
-                       children, family_income, urban_rural, farmer_type, occupation])
+                       children, family_income, urban_rural, farmer_type, occupation,
+                       sort, status_filter, scheme_level])
 
     if not has_filters and _schemes_cache and (time.time() - _cache_time) < CACHE_TTL:
         schemes = _schemes_cache
     else:
         query = supabase.table("schemes").select("*").eq("is_active", True)
+
+        # Never show closed schemes in the main list
+        query = query.neq("status", "closed")
 
         if category:
             query = query.eq("category", category)
@@ -114,7 +156,30 @@ def get_schemes(
                 f"department.ilike.%{search}%,department_hi.ilike.%{search}%"
             )
 
-        result = query.order("id").execute()
+        # Status filter (comma-separated: "open,closing_soon")
+        if status_filter:
+            statuses = [s.strip() for s in status_filter.split(",")]
+            query = query.in_("status", statuses)
+
+        # Scheme level filter
+        if scheme_level:
+            query = query.eq("scheme_level", scheme_level)
+
+        # Sorting
+        if sort == "recently_launched":
+            query = query.order("start_date", desc=True)
+        elif sort == "last_date":
+            query = query.order("last_date_to_apply", desc=False)
+        elif sort == "central":
+            query = query.eq("scheme_level", "central").order("id", desc=True)
+        elif sort == "state":
+            query = query.eq("scheme_level", "state").order("id", desc=True)
+        elif sort == "category":
+            query = query.order("category").order("id", desc=True)
+        else:
+            query = query.order("id", desc=True)
+
+        result = query.execute()
         schemes = result.data
 
         if not has_filters:
@@ -131,9 +196,20 @@ def get_schemes(
 
 
 @router.get("/{scheme_id}", response_model=SchemeResponse)
-def get_scheme(scheme_id: int):
+def get_scheme(scheme_id: int, current_user: Optional[dict] = Depends(optional_user)):
     result = supabase.table("schemes").select("*").eq("id", scheme_id).execute()
     if not result.data:
         raise HTTPException(status_code=404, detail="Scheme nahi mili")
 
-    return scheme_from_row(result.data[0])
+    is_bookmarked = False
+    if current_user:
+        bm = (
+            supabase.table("bookmarks")
+            .select("id")
+            .eq("user_id", current_user["id"])
+            .eq("scheme_id", scheme_id)
+            .execute()
+        )
+        is_bookmarked = len(bm.data) > 0
+
+    return scheme_from_row(result.data[0], is_bookmarked=is_bookmarked)

@@ -202,19 +202,25 @@ export async function verifyPin(pin, token) {
 export async function getSchemes(filters = {}, token = "") {
   const params = new URLSearchParams();
 
-  Object.entries(filters).forEach(([key, value]) => {
+  const { sort, statusFilter, schemeLevel, ...otherFilters } = filters;
+
+  Object.entries(otherFilters).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") {
       params.append(key, value);
     }
   });
+
+  if (sort) params.append("sort", sort);
+  if (statusFilter) params.append("status_filter", statusFilter);
+  if (schemeLevel) params.append("scheme_level", schemeLevel);
 
   return request(`/schemes${params.toString() ? "?" + params : ""}`, {
     token,
   });
 }
 
-export async function getScheme(id) {
-  return request(`/schemes/${id}`);
+export async function getScheme(id, token = "") {
+  return request(`/schemes/${id}`, { token });
 }
 
 // =======================
@@ -237,6 +243,17 @@ export async function addBookmark(id, token) {
 
 export async function removeBookmark(id, token) {
   return request(`/bookmarks/${id}`, {
+    method: "DELETE",
+    token,
+  });
+}
+
+export async function getBookmarkCount(token) {
+  return request("/bookmarks/count", { token });
+}
+
+export async function clearAllBookmarks(token) {
+  return request("/bookmarks", {
     method: "DELETE",
     token,
   });
@@ -298,4 +315,219 @@ export async function registerPushToken(pushToken, platform, token) {
     body: JSON.stringify({ token: pushToken, platform }),
     token,
   });
+}
+
+// =======================
+// APPLICATION TRACKING
+// =======================
+
+export async function getApplications(token) {
+  return request("/application-tracking", { token });
+}
+
+export async function addApplication(data, token) {
+  return request("/application-tracking", {
+    method: "POST",
+    body: JSON.stringify(data),
+    token,
+  });
+}
+
+export async function updateApplication(id, data, token) {
+  return request(`/application-tracking/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+    token,
+  });
+}
+
+export async function deleteApplication(id, token) {
+  return request(`/application-tracking/${id}`, { method: "DELETE", token });
+}
+
+// =======================
+// SCHOLARSHIPS
+// =======================
+
+export async function getScholarships(category, token) {
+  const params = category && category !== "All" ? `?category=${category}` : "";
+  return request(`/scholarships${params}`, { token });
+}
+
+export async function toggleScholarshipApply(scholarshipId, token) {
+  return request(`/scholarships/${scholarshipId}/apply`, {
+    method: "POST",
+    token,
+  });
+}
+
+// =======================
+// NEARBY SERVICES
+// =======================
+// getNearbyServices is defined at the bottom of this file with full coords & filters parameters.
+
+
+// =======================
+// LIFE EVENTS
+// =======================
+
+export async function getLifeEvents() {
+  return request("/life-events");
+}
+
+// =======================
+// FEEDBACK
+// =======================
+
+export async function submitFeedback(data, token) {
+  return request("/feedback", {
+    method: "POST",
+    body: JSON.stringify(data),
+    token,
+  });
+}
+
+export async function getFAQs() {
+  return request("/feedback/faq");
+}
+
+// =======================
+// AI CHAT
+// =======================
+
+export async function sendChatMessage(message, history = [], token) {
+  return request("/ai-chat", {
+    method: "POST",
+    body: JSON.stringify({ message, history }),
+    token,
+  });
+}
+
+export async function sendGuestChatMessage(message, history = []) {
+  return request("/ai-chat/guest", {
+    method: "POST",
+    body: JSON.stringify({ message, history }),
+  });
+}
+
+// =======================
+// REFERRALS
+// =======================
+
+export async function getReferral(token) {
+  return request("/referrals", { token });
+}
+
+export async function claimReferral(referralCode, token) {
+  return request("/referrals/claim", {
+    method: "POST",
+    body: JSON.stringify({ referral_code: referralCode }),
+    token,
+  });
+}
+
+// =======================
+// NEARBY SERVICES & CAMPS
+// =======================
+
+export async function getNearbyServices(coords = {}, filters = {}, token = "") {
+  const params = new URLSearchParams();
+  if (coords.latitude !== undefined && coords.latitude !== null) {
+    params.append("lat", coords.latitude);
+  }
+  if (coords.longitude !== undefined && coords.longitude !== null) {
+    params.append("lng", coords.longitude);
+  }
+  
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") {
+      params.append(key, value);
+    }
+  });
+  
+  return request(`/nearby-services${params.toString() ? "?" + params : ""}`, { token });
+}
+
+export async function getGovernmentCamps(token = "") {
+  return request("/nearby-services/camps", { token });
+}
+
+export async function toggleFavoriteService(serviceId, token) {
+  return request(`/nearby-services/${serviceId}/favorite`, {
+    method: "POST",
+    token,
+  });
+}
+
+export async function getServiceReviews(serviceId, token = "") {
+  return request(`/nearby-services/${serviceId}/reviews`, { token });
+}
+
+export async function submitServiceReview(serviceId, reviewData, token) {
+  return request(`/nearby-services/${serviceId}/reviews`, {
+    method: "POST",
+    body: JSON.stringify(reviewData),
+    token,
+  });
+}
+
+// =======================
+// CALENDAR EVENTS
+// =======================
+
+export async function getCalendarEvents(filters = {}, token = "") {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") {
+      params.append(key, value);
+    }
+  });
+  return request(`/calendar${params.toString() ? "?" + params : ""}`, { token });
+}
+
+export async function getCalendarEvent(eventId, token = "") {
+  return request(`/calendar/${eventId}`, { token });
+}
+
+export async function getTodayEvents(token = "") {
+  return request("/calendar/today", { token });
+}
+
+export async function getUpcomingEvents(days = 30, token = "") {
+  return request(`/calendar/upcoming?days=${days}`, { token });
+}
+
+export async function getDeadlineEvents(token = "") {
+  return request("/calendar/deadlines", { token });
+}
+
+export async function getHolidayEvents(year, state, token = "") {
+  const params = new URLSearchParams();
+  if (year) params.append("year", year);
+  if (state) params.append("state", state);
+  return request(`/calendar/holidays${params.toString() ? "?" + params : ""}`, { token });
+}
+
+export async function searchCalendarEvents(query, token = "") {
+  return request(`/calendar/search?q=${encodeURIComponent(query)}`, { token });
+}
+
+export async function getCalendarCategories() {
+  return request("/calendar/categories/list");
+}
+
+export async function getCalendarStats(token = "") {
+  return request("/calendar/stats/summary", { token });
+}
+
+export async function bookmarkCalendarEvent(eventId, reminderDate, reminderSet, token) {
+  return request("/calendar/bookmark", {
+    method: "POST",
+    body: JSON.stringify({ event_id: eventId, reminder_date: reminderDate, reminder_set: reminderSet }),
+    token,
+  });
+}
+
+export async function getBookmarkedEvents(token) {
+  return request("/calendar/bookmarks/list", { token });
 }

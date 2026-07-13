@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import {
   Dimensions,
   Image,
   Platform,
+  Animated,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -31,7 +32,18 @@ export default function HomeScreen({ navigation }) {
   const { user, logout } = React.useContext(AuthContext);
   const { unreadCount } = React.useContext(NotificationsContext);
   const [menuVisible, setMenuVisible] = useState(false);
+  const [quickMenuVisible, setQuickMenuVisible] = useState(false);
   const [visitorCount, setVisitorCount] = useState(0);
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1.4, duration: 1000, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 1000, useNativeDriver: true }),
+      ])
+    ).start();
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -103,6 +115,12 @@ export default function HomeScreen({ navigation }) {
       >
         {/* Government Emblem Style Header */}
         <View style={styles.headerBar}>
+          <TouchableOpacity
+            style={styles.headerActionBtn}
+            onPress={() => setQuickMenuVisible(!quickMenuVisible)}
+          >
+            <Ionicons name="menu" size={22} color="#FFF" />
+          </TouchableOpacity>
           <View style={styles.emblemContainer}>
             <View style={[styles.emblemCircle, { backgroundColor: colors.saffron }]}>
               <Ionicons name="shield-checkmark" size={28} color={colors.white} />
@@ -127,6 +145,33 @@ export default function HomeScreen({ navigation }) {
           </View>
         </View>
       </LinearGradient>
+
+      {/* Quick Menu Dropdown */}
+      {quickMenuVisible && (
+        <View style={[styles.quickMenuDropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <TouchableOpacity
+            style={[styles.quickMenuItem, { borderBottomColor: colors.border }]}
+            onPress={() => { setQuickMenuVisible(false); navigation.navigate("StateDashboard"); }}
+          >
+            <Ionicons name="location" size={18} color="#000080" />
+            <Text style={[styles.quickMenuText, { color: colors.text }]}>{lang === "hi" ? "राज्य डैशबोर्ड" : "State Dashboard"}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.quickMenuItem, { borderBottomColor: colors.border }]}
+            onPress={() => { setQuickMenuVisible(false); navigation.navigate("ScholarshipTracker"); }}
+          >
+            <Ionicons name="school" size={18} color="#00BCD4" />
+            <Text style={[styles.quickMenuText, { color: colors.text }]}>{lang === "hi" ? "छात्रवृत्ति" : "Scholarships"}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.quickMenuItem}
+            onPress={() => { setQuickMenuVisible(false); navigation.navigate("DownloadCenter"); }}
+          >
+            <Ionicons name="download" size={18} color="#607D8B" />
+            <Text style={[styles.quickMenuText, { color: colors.text }]}>{lang === "hi" ? "डाउनलोड" : "Downloads"}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Dropdown Menu */}
       <Modal
@@ -159,6 +204,15 @@ export default function HomeScreen({ navigation }) {
               onPress={() => {
                 setMenuVisible(false);
                 navigation.navigate("Notifications");
+              }}
+            />
+            <MenuItem
+              icon="settings-outline"
+              label={lang === "hi" ? "Settings" : "Settings"}
+              colors={colors}
+              onPress={() => {
+                setMenuVisible(false);
+                navigation.navigate("Settings");
               }}
             />
             <MenuItem
@@ -204,6 +258,33 @@ export default function HomeScreen({ navigation }) {
                 Linking.openURL("mailto:support@labhghar.com");
               }}
             />
+            <MenuItem
+              icon="star"
+              label={lang === "hi" ? "रेफर और कमाएं" : "Refer & Earn"}
+              colors={colors}
+              onPress={() => {
+                setMenuVisible(false);
+                navigation.navigate("Referral");
+              }}
+            />
+            <MenuItem
+              icon="chatbubble"
+              label={lang === "hi" ? "फीडबैक" : "Feedback"}
+              colors={colors}
+              onPress={() => {
+                setMenuVisible(false);
+                navigation.navigate("Feedback");
+              }}
+            />
+            <MenuItem
+              icon="calendar"
+              label={lang === "hi" ? "कैलेंडर" : "Calendar"}
+              colors={colors}
+              onPress={() => {
+                setMenuVisible(false);
+                navigation.navigate("Calendar");
+              }}
+            />
             {user && (
               <MenuItem
                 icon="log-out-outline"
@@ -220,6 +301,7 @@ export default function HomeScreen({ navigation }) {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        onTouchStart={() => quickMenuVisible && setQuickMenuVisible(false)}
       >
         {/* Welcome Section - Government Style */}
         <View style={[styles.welcomeCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -251,8 +333,9 @@ export default function HomeScreen({ navigation }) {
           <View style={[styles.sectionLine, { backgroundColor: colors.green }]} />
         </View>
 
-        {/* Feature Grid - Government Style Cards */}
+        {/* Feature Grid - All Features in Pairs */}
         <View style={styles.featureGrid}>
+          {/* 1. Categories */}
           <TouchableOpacity
             style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             activeOpacity={0.7}
@@ -265,6 +348,7 @@ export default function HomeScreen({ navigation }) {
             <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "सभी वर्ग" : "All groups"}</Text>
           </TouchableOpacity>
 
+          {/* 2. Documents */}
           <TouchableOpacity
             style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             activeOpacity={0.7}
@@ -277,6 +361,98 @@ export default function HomeScreen({ navigation }) {
             <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "ज़रूरी पेपर" : "Required papers"}</Text>
           </TouchableOpacity>
 
+          {/* 3. Trending */}
+          <TouchableOpacity
+            style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate("Dashboard")}
+          >
+            <View style={[styles.featureIconWrap, { backgroundColor: "#FF980015" }]}>
+              <Ionicons name="trending-up" size={24} color="#FF9800" />
+            </View>
+            <Text style={[styles.featureTitle, { color: colors.text }]}>{lang === "hi" ? "ट्रेंडिंग" : "Trending"}</Text>
+            <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "लोकप्रिय योजनाएं" : "Popular Schemes"}</Text>
+          </TouchableOpacity>
+
+          {/* 4. Eligibility */}
+          <TouchableOpacity
+            style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate("EligibilityChecker")}
+          >
+            <View style={[styles.featureIconWrap, { backgroundColor: "#4CAF5015" }]}>
+              <Ionicons name="shield-checkmark" size={24} color="#4CAF50" />
+            </View>
+            <Text style={[styles.featureTitle, { color: colors.text }]}>{lang === "hi" ? "पात्रता जांच" : "Eligibility"}</Text>
+            <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "कौन सी योजना" : "Check schemes"}</Text>
+          </TouchableOpacity>
+
+          {/* 5. Compare */}
+          <TouchableOpacity
+            style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate("SchemeComparison")}
+          >
+            <View style={[styles.featureIconWrap, { backgroundColor: "#E91E6315" }]}>
+              <Ionicons name="git-compare" size={24} color="#E91E63" />
+            </View>
+            <Text style={[styles.featureTitle, { color: colors.text }]}>{lang === "hi" ? "तुलना करें" : "Compare"}</Text>
+            <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "योजना तुलना" : "Compare Schemes"}</Text>
+          </TouchableOpacity>
+
+          {/* 6. Life Events */}
+          <TouchableOpacity
+            style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate("LifeEvent")}
+          >
+            <View style={[styles.featureIconWrap, { backgroundColor: "#79554815" }]}>
+              <Ionicons name="people" size={24} color="#795548" />
+            </View>
+            <Text style={[styles.featureTitle, { color: colors.text }]}>{lang === "hi" ? "जीवन घटना" : "Life Events"}</Text>
+            <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "योजना खोजें" : "Find Schemes"}</Text>
+          </TouchableOpacity>
+
+          {/* 7. Calendar */}
+          <TouchableOpacity
+            style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate("Calendar")}
+          >
+            <View style={[styles.featureIconWrap, { backgroundColor: "#4CAF5015" }]}>
+              <Ionicons name="calendar" size={24} color="#4CAF50" />
+            </View>
+            <Text style={[styles.featureTitle, { color: colors.text }]}>{lang === "hi" ? "कैलेंडर" : "Calendar"}</Text>
+            <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "परीक्षा तिथि" : "Exam Dates"}</Text>
+          </TouchableOpacity>
+
+          {/* 8. Apply Track */}
+          <TouchableOpacity
+            style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate("ApplyTracking")}
+          >
+            <View style={[styles.featureIconWrap, { backgroundColor: "#3F51B515" }]}>
+              <Ionicons name="clipboard" size={24} color="#3F51B5" />
+            </View>
+            <Text style={[styles.featureTitle, { color: colors.text }]}>{lang === "hi" ? "आवेदन ट्रैक" : "Apply Track"}</Text>
+            <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "स्थिति देखें" : "Track status"}</Text>
+          </TouchableOpacity>
+
+          {/* 9. Nearby */}
+          <TouchableOpacity
+            style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate("NearbyServices")}
+          >
+            <View style={[styles.featureIconWrap, { backgroundColor: "#00008015" }]}>
+              <Ionicons name="compass" size={24} color="#000080" />
+            </View>
+            <Text style={[styles.featureTitle, { color: colors.text }]}>{lang === "hi" ? "नज़दीकी सेवाएं" : "Nearby"}</Text>
+            <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "कार्यालय/अस्पताल" : "Offices/Hospitals"}</Text>
+          </TouchableOpacity>
+
+          {/* 10. How to Apply */}
           <TouchableOpacity
             style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             activeOpacity={0.7}
@@ -288,6 +464,7 @@ export default function HomeScreen({ navigation }) {
             <Text style={[styles.featureTitle, { color: colors.text }]}>{lang === "hi" ? "आवेदन" : "How to Apply"}</Text>
             <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "चरण दर चरण" : "Step by step"}</Text>
           </TouchableOpacity>
+
         </View>
 
         {/* Two Main Buttons - Profile & Filter */}
@@ -357,6 +534,21 @@ export default function HomeScreen({ navigation }) {
           <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
         </TouchableOpacity>
 
+        <TouchableOpacity
+          style={[styles.serviceCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+          activeOpacity={0.8}
+          onPress={() => navigation.navigate("ProfileCompletion")}
+        >
+          <View style={[styles.serviceIconWrap, { backgroundColor: "#00BCD415" }]}>
+            <Ionicons name="person-circle" size={24} color="#00BCD4" />
+          </View>
+          <View style={styles.serviceInfo}>
+            <Text style={[styles.serviceTitle, { color: colors.text }]}>{lang === "hi" ? "प्रोफाइल कम्प्लीट" : "Complete Profile"}</Text>
+            <Text style={[styles.serviceSub, { color: colors.textMuted }]}>{lang === "hi" ? "अपनी प्रोफाइल पूरी करें" : "Fill your profile for better matches"}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+        </TouchableOpacity>
+
         {/* Welcome Section removed from here (moved to top) */}
 
         {/* Info Card - Government Notice Style */}
@@ -409,6 +601,18 @@ export default function HomeScreen({ navigation }) {
           <Ionicons name="ellipsis-vertical" size={20} color="#FFF" />
         </TouchableOpacity>
       </View>
+
+      {/* Floating AI Assistant Circle */}
+      <TouchableOpacity
+        style={styles.floatingAI}
+        onPress={() => navigation.navigate("AIChat")}
+        activeOpacity={0.8}
+      >
+        <Animated.View style={[styles.floatingAIPulse, { transform: [{ scale: pulseAnim }] }]} />
+        <View style={styles.floatingAIBubble}>
+          <Text style={styles.floatingAILetters}>LG</Text>
+        </View>
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -437,10 +641,9 @@ const styles = StyleSheet.create({
   stripPart: { flex: 1 },
   headerBar: {
     flexDirection: "row",
-    justifyContent: "center",
+    justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 40,
-    paddingTop: 4,
+    paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 16,
   },
@@ -482,6 +685,26 @@ const styles = StyleSheet.create({
   // Menu
   menuOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-start", alignItems: "flex-end", paddingTop: 100, paddingRight: 16 },
   menuDropdown: { width: 260, borderRadius: 12, overflow: "hidden", elevation: 12, borderWidth: 1 },
+  quickMenuDropdown: {
+    position: "absolute",
+    top: 100,
+    left: 16,
+    width: 200,
+    borderRadius: 10,
+    overflow: "hidden",
+    elevation: 12,
+    borderWidth: 1,
+    zIndex: 100,
+  },
+  quickMenuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  quickMenuText: { fontSize: 14, fontWeight: "500" },
   menuItem: { flexDirection: "row", alignItems: "center", paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
   menuIconWrap: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   menuItemLabel: { flex: 1, fontSize: 14, fontWeight: "600" },
@@ -543,9 +766,9 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: "700" },
 
   // Feature Grid
-  featureGrid: { flexDirection: "row", gap: 12, marginBottom: 20 },
+  featureGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginBottom: 20 },
   featureCard: {
-    flex: 1,
+    flexBasis: "47%",
     borderRadius: 12,
     padding: 14,
     alignItems: "center",
@@ -658,5 +881,41 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
+  },
+
+  // Floating AI Assistant
+  floatingAI: {
+    position: "absolute",
+    bottom: 80,
+    right: 20,
+    zIndex: 999,
+  },
+  floatingAIBubble: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "#E91E63",
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 8,
+    shadowColor: "#E91E63",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    zIndex: 2,
+  },
+  floatingAILetters: {
+    color: "#FFF",
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  floatingAIPulse: {
+    position: "absolute",
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "#E91E63",
+    opacity: 0.3,
+    zIndex: 1,
   },
 });

@@ -13,6 +13,30 @@ services:
         sync: false
       - key: SECRET_KEY
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ENABLE_SCHEDULER
+        value: "true"
+      - key: PYTHONDONTWRITEBYTECODE
+        value: "1"
+      - key: PYTHONUNBUFFERED
+        value: "1"
+
+  - type: cron
+    name: daily-affairs-job
+    runtime: python
+    schedule: "0 2 * * *"
+    buildCommand: pip install -r requirements.txt
+    command: python -m jobs.daily_job
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
       - key: PYTHONDONTWRITEBYTECODE
         value: "1"
       - key: PYTHONUNBUFFERED

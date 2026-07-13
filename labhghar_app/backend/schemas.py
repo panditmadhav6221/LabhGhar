@@ -119,6 +119,12 @@ class SchemeResponse(BaseModel):
     official_link: Optional[str]
     apply_link: Optional[str] = None
     is_bookmarked: bool = False
+    start_date: Optional[str] = None
+    last_date_to_apply: Optional[str] = None
+    status: str = "open"
+    scheme_level: str = "central"
+    last_updated_at: Optional[str] = None
+    source: str = ""
 
     class Config:
         from_attributes = True
@@ -136,3 +142,170 @@ class BookmarkResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+# ---- Nearby Services & Camps Schemas ----
+class NearbyServiceResponse(BaseModel):
+    id: str
+    category: str
+    name: str
+    name_hi: Optional[str] = None
+    phone: Optional[str] = None
+    hours: Optional[str] = None
+    hours_hi: Optional[str] = None
+    state: Optional[str] = None
+    district: Optional[str] = None
+    address: Optional[str] = None
+    latitude: float
+    longitude: float
+    is_active: bool = True
+    distance: Optional[float] = None
+    estimated_time: Optional[float] = None # in minutes
+    rating: Optional[float] = None
+    is_favorite: Optional[bool] = False
+    reviews_count: Optional[int] = 0
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CampResponse(BaseModel):
+    id: str
+    title: str
+    title_hi: Optional[str] = None
+    description: Optional[str] = None
+    description_hi: Optional[str] = None
+    latitude: float
+    longitude: float
+    start_date: str
+    end_date: str
+    is_active: bool = True
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class ReviewCreate(BaseModel):
+    rating: int
+    review: str = ""
+    wrong_location: bool = False
+    closed_office: bool = False
+    waiting_time: int = 0 # in minutes
+
+
+class ReviewResponse(BaseModel):
+    id: str
+    user_id: int
+    user_name: str
+    rating: int
+    review: str
+    wrong_location: bool
+    closed_office: bool
+    waiting_time: int
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# ---- Calendar Event Schemas ----
+class CalendarEventCreate(BaseModel):
+    title: str
+    title_hi: str = ""
+    description: str = ""
+    description_hi: str = ""
+    event_type: str
+    category: str = "General"
+    sub_type: str = ""
+    sub_type_hi: str = ""
+    start_date: str
+    end_date: Optional[str] = None
+    last_date: Optional[str] = None
+    event_time: str = ""
+    status: str = "upcoming"
+    department: str = ""
+    department_hi: str = ""
+    organization: str = ""
+    source: str = ""
+    source_url: str = ""
+    eligibility: str = ""
+    eligibility_hi: str = ""
+    documents: List[str] = []
+    official_link: str = ""
+    apply_link: str = ""
+    result_link: str = ""
+    notification_link: str = ""
+    venue: str = ""
+    venue_hi: str = ""
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    state: str = "national"
+    district: str = ""
+    target_audience: List[str] = ["all"]
+    is_featured: bool = False
+    priority: int = 0
+
+
+class CalendarEventResponse(BaseModel):
+    id: int
+    title: str
+    title_hi: Optional[str] = ""
+    description: Optional[str] = ""
+    description_hi: Optional[str] = ""
+    event_type: str
+    category: str = "General"
+    sub_type: Optional[str] = ""
+    sub_type_hi: Optional[str] = ""
+    start_date: str
+    end_date: Optional[str] = None
+    last_date: Optional[str] = None
+    event_time: Optional[str] = ""
+    status: str = "upcoming"
+    department: Optional[str] = ""
+    department_hi: Optional[str] = ""
+    organization: Optional[str] = ""
+    source: Optional[str] = ""
+    source_url: Optional[str] = ""
+    eligibility: Optional[str] = ""
+    eligibility_hi: Optional[str] = ""
+    documents: List[str] = []
+    official_link: Optional[str] = ""
+    apply_link: Optional[str] = ""
+    result_link: Optional[str] = ""
+    notification_link: Optional[str] = ""
+    venue: Optional[str] = ""
+    venue_hi: Optional[str] = ""
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    state: Optional[str] = "national"
+    district: Optional[str] = ""
+    target_audience: List[str] = ["all"]
+    is_active: bool = True
+    is_featured: bool = False
+    priority: int = 0
+    is_bookmarked: bool = False
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CalendarBookmarkCreate(BaseModel):
+    event_id: int
+    reminder_date: Optional[str] = None
+    reminder_set: bool = False
+
+
+class CalendarBookmarkResponse(BaseModel):
+    id: int
+    event_id: int
+    event: Optional[CalendarEventResponse] = None
+    reminder_date: Optional[str] = None
+    reminder_set: bool = False
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+

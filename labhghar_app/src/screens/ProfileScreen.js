@@ -33,6 +33,12 @@ export default function ProfileScreen({ navigation, route }) {
   const [editPhone, setEditPhone] = useState("");
   const [editEmail, setEditEmail] = useState("");
   const [editGender, setEditGender] = useState("");
+  const [editAge, setEditAge] = useState("");
+  const [editState, setEditState] = useState("");
+  const [editCategory, setEditCategory] = useState("");
+  const [editIncome, setEditIncome] = useState("");
+  const [editEducation, setEditEducation] = useState("");
+  const [editEmployment, setEditEmployment] = useState("");
   const [saving, setSaving] = useState(false);
   const [profilePhoto, setProfilePhoto] = useState(null);
 
@@ -60,6 +66,12 @@ export default function ProfileScreen({ navigation, route }) {
       setEditPhone(user.phone || "");
       setEditEmail(user.email || "");
       setEditGender(user.gender || "");
+      setEditAge(user.age ? String(user.age) : "");
+      setEditState(user.state || "");
+      setEditCategory(user.category || "");
+      setEditIncome(user.income || "");
+      setEditEducation(user.education || "");
+      setEditEmployment(user.employment || "");
     }
   }, [user]);
 
@@ -133,6 +145,12 @@ export default function ProfileScreen({ navigation, route }) {
           name: editName.trim(),
           phone: editPhone.trim() || null,
           gender: editGender || null,
+          age: editAge ? parseInt(editAge) : null,
+          state: editState || null,
+          category: editCategory || null,
+          income: editIncome || null,
+          education: editEducation || null,
+          employment: editEmployment || null,
         },
         token
       );
@@ -294,6 +312,105 @@ export default function ProfileScreen({ navigation, route }) {
               ))}
             </View>
 
+            <Text style={[styles.label, { color: colors.text }]}>{lang === "hi" ? "आयु" : "Age"}</Text>
+            <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Ionicons name="calendar" size={20} color={colors.textMuted} />
+              <TextInput
+                style={[styles.input, { color: colors.text }]}
+                value={editAge}
+                onChangeText={setEditAge}
+                placeholder={lang === "hi" ? "आयु दर्ज करें" : "Enter age"}
+                placeholderTextColor={colors.textMuted}
+                keyboardType="numeric"
+                maxLength={3}
+              />
+            </View>
+
+            <Text style={[styles.label, { color: colors.text }]}>{lang === "hi" ? "राज्य" : "State"}</Text>
+            <View style={styles.chipRow}>
+              {["Delhi", "Uttar Pradesh", "Maharashtra", "Bihar", "Rajasthan", "Madhya Pradesh", "Tamil Nadu", "Gujarat", "Karnataka", "West Bengal", "Other"].map((s) => (
+                <TouchableOpacity
+                  key={s}
+                  style={[styles.chip, {
+                    backgroundColor: editState === s ? colors.navyBlue : colors.card,
+                    borderColor: editState === s ? colors.navyBlue : colors.border,
+                  }]}
+                  onPress={() => setEditState(s)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.chipText, { color: editState === s ? "#FFF" : colors.text }]} numberOfLines={1}>{s}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.label, { color: colors.text }]}>{lang === "hi" ? "श्रेणी" : "Category"}</Text>
+            <View style={styles.chipRow}>
+              {["General", "OBC", "SC", "ST", "Minority"].map((c) => (
+                <TouchableOpacity
+                  key={c}
+                  style={[styles.chip, {
+                    backgroundColor: editCategory === c ? colors.navyBlue : colors.card,
+                    borderColor: editCategory === c ? colors.navyBlue : colors.border,
+                  }]}
+                  onPress={() => setEditCategory(c)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.chipText, { color: editCategory === c ? "#FFF" : colors.text }]}>{c}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.label, { color: colors.text }]}>{lang === "hi" ? "वार्षिक आय" : "Annual Income"}</Text>
+            <View style={styles.chipRow}>
+              {["BPL", "LIG", "MIG", "HIG"].map((i) => (
+                <TouchableOpacity
+                  key={i}
+                  style={[styles.chip, {
+                    backgroundColor: editIncome === i ? colors.navyBlue : colors.card,
+                    borderColor: editIncome === i ? colors.navyBlue : colors.border,
+                  }]}
+                  onPress={() => setEditIncome(i)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.chipText, { color: editIncome === i ? "#FFF" : colors.text }]}>{i}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.label, { color: colors.text }]}>{lang === "hi" ? "शिक्षा" : "Education"}</Text>
+            <View style={styles.chipRow}>
+              {["10th", "12th", "Graduate", "Post Graduate", "PhD", "Diploma", "ITI"].map((e) => (
+                <TouchableOpacity
+                  key={e}
+                  style={[styles.chip, {
+                    backgroundColor: editEducation === e ? colors.navyBlue : colors.card,
+                    borderColor: editEducation === e ? colors.navyBlue : colors.border,
+                  }]}
+                  onPress={() => setEditEducation(e)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.chipText, { color: editEducation === e ? "#FFF" : colors.text }]}>{e}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.label, { color: colors.text }]}>{lang === "hi" ? "रोज़गार" : "Employment"}</Text>
+            <View style={styles.chipRow}>
+              {["Student", "Employed", "Self-Employed", "Unemployed", "Retired"].map((e) => (
+                <TouchableOpacity
+                  key={e}
+                  style={[styles.chip, {
+                    backgroundColor: editEmployment === e ? colors.navyBlue : colors.card,
+                    borderColor: editEmployment === e ? colors.navyBlue : colors.border,
+                  }]}
+                  onPress={() => setEditEmployment(e)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.chipText, { color: editEmployment === e ? "#FFF" : colors.text }]}>{e}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
             <TouchableOpacity
               style={[styles.saveButton, { backgroundColor: colors.navyBlue, opacity: saving ? 0.7 : 1 }]}
               onPress={handleSaveProfile}
@@ -417,6 +534,73 @@ export default function ProfileScreen({ navigation, route }) {
                 </View>
               </View>
             )}
+          </View>
+
+          {/* Personal Details Card */}
+          <View style={[styles.infoCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>
+              {lang === "hi" ? "व्यक्तिगत विवरण" : "Personal Details"}
+            </Text>
+
+            <View style={[styles.infoRow, { borderBottomColor: colors.border }]}>
+              <View style={[styles.infoIconWrap, { backgroundColor: "#FF980015" }]}>
+                <Ionicons name="calendar" size={18} color="#FF9800" />
+              </View>
+              <View style={styles.infoTextWrap}>
+                <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{lang === "hi" ? "आयु" : "Age"}</Text>
+                <Text style={[styles.infoValue, { color: colors.text }]}>{user?.age || "-"}</Text>
+              </View>
+            </View>
+
+            <View style={[styles.infoRow, { borderBottomColor: colors.border }]}>
+              <View style={[styles.infoIconWrap, { backgroundColor: "#00008015" }]}>
+                <Ionicons name="location" size={18} color="#000080" />
+              </View>
+              <View style={styles.infoTextWrap}>
+                <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{lang === "hi" ? "राज्य" : "State"}</Text>
+                <Text style={[styles.infoValue, { color: colors.text }]}>{user?.state || "-"}</Text>
+              </View>
+            </View>
+
+            <View style={[styles.infoRow, { borderBottomColor: colors.border }]}>
+              <View style={[styles.infoIconWrap, { backgroundColor: "#E91E6315" }]}>
+                <Ionicons name="ribbon" size={18} color="#E91E63" />
+              </View>
+              <View style={styles.infoTextWrap}>
+                <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{lang === "hi" ? "श्रेणी" : "Category"}</Text>
+                <Text style={[styles.infoValue, { color: colors.text }]}>{user?.category || "-"}</Text>
+              </View>
+            </View>
+
+            <View style={[styles.infoRow, { borderBottomColor: colors.border }]}>
+              <View style={[styles.infoIconWrap, { backgroundColor: "#4CAF5015" }]}>
+                <Ionicons name="cash" size={18} color="#4CAF50" />
+              </View>
+              <View style={styles.infoTextWrap}>
+                <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{lang === "hi" ? "वार्षिक आय" : "Annual Income"}</Text>
+                <Text style={[styles.infoValue, { color: colors.text }]}>{user?.income || "-"}</Text>
+              </View>
+            </View>
+
+            <View style={[styles.infoRow, { borderBottomColor: colors.border }]}>
+              <View style={[styles.infoIconWrap, { backgroundColor: "#9C27B015" }]}>
+                <Ionicons name="school" size={18} color="#9C27B0" />
+              </View>
+              <View style={styles.infoTextWrap}>
+                <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{lang === "hi" ? "शिक्षा" : "Education"}</Text>
+                <Text style={[styles.infoValue, { color: colors.text }]}>{user?.education || "-"}</Text>
+              </View>
+            </View>
+
+            <View style={[styles.infoRow, { borderBottomColor: colors.border, borderBottomWidth: 0 }]}>
+              <View style={[styles.infoIconWrap, { backgroundColor: "#3F51B515" }]}>
+                <Ionicons name="briefcase" size={18} color="#3F51B5" />
+              </View>
+              <View style={styles.infoTextWrap}>
+                <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{lang === "hi" ? "रोज़गार" : "Employment"}</Text>
+                <Text style={[styles.infoValue, { color: colors.text }]}>{user?.employment || "-"}</Text>
+              </View>
+            </View>
           </View>
 
           {/* Edit Profile Button */}
@@ -634,6 +818,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   genderText: { fontSize: 13, fontWeight: "600" },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 10 },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  chipText: { fontSize: 12, fontWeight: "600" },
   saveButton: {
     flexDirection: "row",
     alignItems: "center",

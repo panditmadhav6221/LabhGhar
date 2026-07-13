@@ -32,6 +32,42 @@ const SchemeDetailScreen = ({ navigation, route }) => {
   const schemeBenefit = lang === "hi" ? scheme.benefit_hi || scheme.benefit : scheme.benefit;
   const schemeDepartment = lang === "hi" ? scheme.department_hi || scheme.department : scheme.department;
   const documents = scheme.documents || [];
+  const launchDate = scheme.start_date;
+  const lastDate = scheme.last_date_to_apply;
+  const schemeStatus = scheme.status || "open";
+  const schemeLevel = scheme.scheme_level || "central";
+  const schemeSource = scheme.source;
+  const lastUpdated = scheme.last_updated_at;
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case "open": return colors.green;
+      case "closing_soon": return "#f59e0b";
+      case "recently_launched": return colors.navyBlue;
+      case "closed": return "#ef4444";
+      default: return colors.textMuted;
+    }
+  };
+
+  const getStatusLabel = (status) => {
+    switch (status) {
+      case "open": return lang === "hi" ? "खुली है" : "Open";
+      case "closing_soon": return lang === "hi" ? "बंद होने वाली है" : "Closing Soon";
+      case "recently_launched": return lang === "hi" ? "नई शुरू" : "Newly Launched";
+      case "closed": return lang === "hi" ? "बंद" : "Closed";
+      default: return lang === "hi" ? "खुली है" : "Open";
+    }
+  };
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return null;
+    try {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "long", year: "numeric" });
+    } catch {
+      return dateStr;
+    }
+  };
 
   const checkedCount = useMemo(
     () => checkedDocs.filter(Boolean).length,
@@ -66,21 +102,41 @@ const SchemeDetailScreen = ({ navigation, route }) => {
       Alert.alert(t.login, t.loginToBookmark);
       return;
     }
+    const wasBookmarked = isBookmarked;
+
+    // Optimistic update
+    setIsBookmarked(!wasBookmarked);
+
     try {
-      if (isBookmarked) {
+      if (wasBookmarked) {
         await api.removeBookmark(scheme.id, token);
-        setIsBookmarked(false);
       } else {
         await api.addBookmark(scheme.id, token);
-        setIsBookmarked(true);
       }
     } catch (err) {
+      // Rollback on error
+      setIsBookmarked(wasBookmarked);
       Alert.alert(
         lang === "hi" ? "त्रुटि" : "Error",
         lang === "hi" ? "Bookmark update nahi ho paya" : "Could not update bookmark"
       );
     }
   };
+
+  // Fetch fresh bookmark status from API on mount
+  React.useEffect(() => {
+    if (!token || !scheme.id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await api.getScheme(scheme.id, token);
+        if (!cancelled && res && res.is_bookmarked !== undefined) {
+          setIsBookmarked(res.is_bookmarked);
+        }
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [scheme.id, token]);
 
   const openOfficialLink = () => {
     const link = scheme.official_link || scheme.officialLink;
@@ -174,6 +230,18 @@ const SchemeDetailScreen = ({ navigation, route }) => {
               <Ionicons name="pricetag-outline" size={14} color={colors.green} />
               <Text style={[styles.badgeText, { color: colors.green }]}>{scheme.category}</Text>
             </View>
+            <View style={[styles.badge, { backgroundColor: getStatusColor(schemeStatus) + "18" }]}>
+              <View style={[styles.statusDot, { backgroundColor: getStatusColor(schemeStatus) }]} />
+              <Text style={[styles.badgeText, { color: getStatusColor(schemeStatus) }]}>{getStatusLabel(schemeStatus)}</Text>
+            </View>
+            {schemeLevel && (
+              <View style={[styles.badge, { backgroundColor: (schemeLevel === "central" ? colors.navyBlue : colors.green) + "15" }]}>
+                <Ionicons name={schemeLevel === "central" ? "flag-outline" : "map-outline"} size={14} color={schemeLevel === "central" ? colors.navyBlue : colors.green} />
+                <Text style={[styles.badgeText, { color: schemeLevel === "central" ? colors.navyBlue : colors.green }]}>
+                  {schemeLevel === "central" ? (lang === "hi" ? "केंद्रीय" : "Central") : (lang === "hi" ? "राज्य" : "State")}
+                </Text>
+              </View>
+            )}
           </View>
           <Text style={[styles.title, { color: colors.text }]}>{schemeTitle}</Text>
           <View style={[styles.infoRow, { borderBottomColor: colors.border }]}>
@@ -207,6 +275,49 @@ const SchemeDetailScreen = ({ navigation, route }) => {
           </Text>
           <Text style={[styles.description, { color: colors.textSecondary }]}>{schemeDescription}</Text>
         </View>
+
+        {(launchDate || lastDate || schemeSource) && (
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              {lang === "hi" ? "महत्वपूर्ण तिथियां और स्रोत" : "Important Dates & Source"}
+            </Text>
+            {launchDate && (
+              <View style={[styles.infoRow, { borderBottomColor: colors.border }]}>
+                <Ionicons name="rocket-outline" size={20} color={colors.navyBlue} />
+                <View style={styles.infoTextWrap}>
+                  <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{lang === "hi" ? "शुरुआत तिथि" : "Launch Date"}</Text>
+                  <Text style={[styles.infoValue, { color: colors.text }]}>{formatDate(launchDate)}</Text>
+                </View>
+              </View>
+            )}
+            {lastDate && (
+              <View style={[styles.infoRow, { borderBottomColor: colors.border }]}>
+                <Ionicons name="time-outline" size={20} color={getStatusColor(schemeStatus)} />
+                <View style={styles.infoTextWrap}>
+                  <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{lang === "hi" ? "आवेदन की आखिरी तारीख" : "Last Date to Apply"}</Text>
+                  <Text style={[styles.infoValue, { color: getStatusColor(schemeStatus) }]}>{formatDate(lastDate)}</Text>
+                </View>
+              </View>
+            )}
+            {schemeSource && (
+              <View style={[styles.infoRow, { borderBottomColor: colors.border, borderBottomWidth: 0 }]}>
+                <Ionicons name="globe-outline" size={20} color={colors.navyBlue} />
+                <View style={styles.infoTextWrap}>
+                  <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{lang === "hi" ? "स्रोत" : "Source"}</Text>
+                  <Text style={[styles.infoValue, { color: colors.text }]}>{schemeSource}</Text>
+                </View>
+              </View>
+            )}
+            {lastUpdated && (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border }}>
+                <Ionicons name="refresh-outline" size={14} color={colors.textMuted} />
+                <Text style={{ fontSize: 10, color: colors.textMuted }}>
+                  {lang === "hi" ? "अंतिम अपडेट" : "Last Updated"}: {formatDate(lastUpdated)}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
 
         {documents.length > 0 && (
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -249,6 +360,33 @@ const SchemeDetailScreen = ({ navigation, route }) => {
           <Ionicons name={applyIcon} size={20} color="#fff" />
           <Text style={styles.applyBtnText}>{applyLabel}</Text>
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.linkBtn, { backgroundColor: colors.saffron || "#f59e0b", marginBottom: 12 }]}
+          onPress={() => {
+            const getRecommendCategory = () => {
+              const title = scheme.title.toLowerCase();
+              const dept = scheme.department ? scheme.department.toLowerCase() : "";
+              if (title.includes("passport") || dept.includes("passport")) return "Passport Seva Kendras";
+              if (title.includes("aadhaar") || title.includes("uidai") || dept.includes("aadhaar") || title.includes("आधार")) return "Aadhaar Centre";
+              if (title.includes("licence") || title.includes("rto") || title.includes("driving") || dept.includes("transport") || title.includes("ड्राइविंग")) return "RTO Offices";
+              if (title.includes("kisan") || title.includes("farm") || dept.includes("agriculture") || title.includes("किसान")) return "Government Office";
+              if (title.includes("scholarship") || title.includes("school") || dept.includes("education") || title.includes("छात्रवृत्ति")) return "CSC Centres";
+              if (title.includes("ayushman") || title.includes("health") || title.includes("medical") || dept.includes("health") || title.includes("आयुष्मान")) return "Hospital";
+              return "Government Office";
+            };
+            navigation.navigate("NearbyServices", {
+              recommendCategory: getRecommendCategory(),
+              schemeTitle: scheme.title
+            });
+          }}
+        >
+          <Ionicons name="location-outline" size={20} color="#fff" />
+          <Text style={styles.linkBtnText}>
+            {lang === "hi" ? "निकटतम आवेदन कार्यालय देखें" : "View Nearest Office to Apply"}
+          </Text>
+        </TouchableOpacity>
+
 
         {(scheme.official_link || scheme.officialLink) && (
           <TouchableOpacity
@@ -314,6 +452,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   badgeText: { fontSize: 11, fontWeight: "600" },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
   title: { fontSize: 18, fontWeight: "800", marginBottom: 16, lineHeight: 24 },
   infoRow: {
     flexDirection: "row",
