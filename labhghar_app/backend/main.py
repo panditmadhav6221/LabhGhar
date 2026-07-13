@@ -17,6 +17,8 @@ from routes.feedback import router as feedback_router
 from routes.referrals import router as referrals_router
 from routes.ai_chat import router as ai_chat_router
 from routes.calendar import router as calendar_router
+from routes.exams import router as exams_router
+from routes.certificates import router as certificates_router
 import logging
 import os
 
@@ -92,6 +94,8 @@ app.include_router(feedback_router)
 app.include_router(referrals_router)
 app.include_router(ai_chat_router)
 app.include_router(calendar_router)
+app.include_router(exams_router)
+app.include_router(certificates_router)
 
 
 @app.get("/")

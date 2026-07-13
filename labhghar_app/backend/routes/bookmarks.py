@@ -1,27 +1,83 @@
 from fastapi import APIRouter, HTTPException, Depends
 from database import supabase
-from schemas import BookmarkCreate, BookmarkResponse, SchemeResponse
+from schemas import BookmarkCreate
 from auth.dependencies import get_current_user
 from routes.schemes import scheme_from_row
+from datetime import datetime
+import traceback
 
 router = APIRouter(prefix="/api/bookmarks", tags=["bookmarks"])
 
 
-def _build_bookmark_response(bookmark_row: dict, scheme_row: dict) -> BookmarkResponse:
-    """Build a BookmarkResponse from database rows."""
-    return BookmarkResponse(
-        id=bookmark_row["id"],
-        scheme=scheme_from_row(scheme_row, is_bookmarked=True),
-        created_at=bookmark_row["created_at"],
-    )
+def _safe_build_bookmark(bookmark_row: dict, scheme_row: dict) -> dict:
+    """Build a bookmark response dict, crash-proof."""
+    try:
+        scheme = scheme_from_row(scheme_row, is_bookmarked=True)
+        return {
+            "id": bookmark_row["id"],
+            "scheme": scheme.model_dump(),
+            "created_at": str(bookmark_row.get("created_at", "")),
+        }
+    except Exception as e:
+        print(f"[BOOKMARK BUILD ERROR] {e}")
+        traceback.print_exc()
+        return {
+            "id": bookmark_row["id"],
+            "scheme": _minimal_scheme(scheme_row),
+            "created_at": str(bookmark_row.get("created_at", "")),
+        }
 
 
-def _get_scheme_or_404(scheme_id: int) -> dict:
-    """Fetch a scheme by ID or raise 404."""
-    result = supabase.table("schemes").select("*").eq("id", scheme_id).execute()
-    if not result.data:
-        raise HTTPException(status_code=404, detail="Scheme nahi mili")
-    return result.data[0]
+def _minimal_scheme(s: dict) -> dict:
+    """Build minimal scheme dict that always works."""
+    return {
+        "id": s.get("id", 0),
+        "title": s.get("title", "Unknown"),
+        "title_hi": s.get("title_hi"),
+        "category": s.get("category", "General"),
+        "state": s.get("state", "national"),
+        "benefit": s.get("benefit", ""),
+        "benefit_hi": s.get("benefit_hi"),
+        "department": s.get("department", ""),
+        "department_hi": s.get("department_hi"),
+        "max_age": s.get("max_age", 60),
+        "gender": s.get("gender", "All"),
+        "income": s.get("income", ""),
+        "education": s.get("education", ""),
+        "employment": s.get("employment", ""),
+        "scheme_type": s.get("scheme_type", ""),
+        "minority": s.get("minority", "No"),
+        "disability": s.get("disability", "No"),
+        "marital_status": s.get("marital_status", "Any"),
+        "children": s.get("children", "Any"),
+        "family_income": s.get("family_income", "LIG"),
+        "urban_rural": s.get("urban_rural", "Any"),
+        "farmer_type": s.get("farmer_type", "Any"),
+        "occupation": s.get("occupation", "Any"),
+        "description": s.get("description", ""),
+        "description_hi": s.get("description_hi"),
+        "documents": s.get("documents") or [],
+        "official_link": s.get("official_link"),
+        "apply_link": s.get("apply_link"),
+        "is_bookmarked": True,
+        "start_date": str(s.get("start_date")) if s.get("start_date") else None,
+        "last_date_to_apply": str(s.get("last_date_to_apply")) if s.get("last_date_to_apply") else None,
+        "status": s.get("status", "open"),
+        "scheme_level": s.get("scheme_level", "central"),
+        "last_updated_at": str(s.get("last_updated_at")) if s.get("last_updated_at") else None,
+        "source": s.get("source", ""),
+    }
+
+
+def _get_scheme_safe(scheme_id: int):
+    """Fetch scheme, return None if not found."""
+    try:
+        result = supabase.table("schemes").select("*").eq("id", scheme_id).execute()
+        if result.data:
+            return result.data[0]
+    except Exception as e:
+        print(f"[SCHEME FETCH ERROR] scheme_id={scheme_id}: {e}")
+    return None
 
 
 @router.get("")
@@ -40,14 +96,19 @@ def get_bookmarks(current_user: dict = Depends(get_current_user)):
         return []
 
     scheme_ids = [b["scheme_id"] for b in bm_result.data]
-    s_result = supabase.table("schemes").select("*").in_("id", scheme_ids).execute()
-    schemes_map = {s["id"]: s for s in s_result.data}
+    schemes_map = {}
+    if scheme_ids:
+        try:
+            s_result = supabase.table("schemes").select("*").in_("id", scheme_ids).execute()
+            schemes_map = {s["id"]: s for s in (s_result.data or [])}
+        except Exception as e:
+            print(f"[BOOKMARKS BULK FETCH ERROR] {e}")
 
     result = []
     for b in bm_result.data:
         s = schemes_map.get(b["scheme_id"])
         if s:
-            result.append(_build_bookmark_response(b, s))
+            result.append(_safe_build_bookmark(b, s))
     return result
 
 
@@ -66,32 +127,39 @@ def get_bookmark_count(current_user: dict = Depends(get_current_user)):
 @router.post("")
 def add_bookmark(data: BookmarkCreate, current_user: dict = Depends(get_current_user)):
     user_id = current_user["id"]
+    scheme_id = int(data.scheme_id)
+
+    scheme = _get_scheme_safe(scheme_id)
+    if not scheme:
+        raise HTTPException(status_code=404, detail="Scheme nahi mili")
 
     existing = (
         supabase.table("bookmarks")
         .select("id, created_at")
         .eq("user_id", user_id)
-        .eq("scheme_id", data.scheme_id)
+        .eq("scheme_id", scheme_id)
         .execute()
     )
     if existing.data:
-        scheme = _get_scheme_or_404(data.scheme_id)
-        return _build_bookmark_response(existing.data[0], scheme)
+        return _safe_build_bookmark(existing.data[0], scheme)
 
-    scheme = _get_scheme_or_404(data.scheme_id)
-
-    bm_result = (
-        supabase.table("bookmarks")
-        .insert({"user_id": user_id, "scheme_id": data.scheme_id})
-        .execute()
-    )
-
-    return _build_bookmark_response(bm_result.data[0], scheme)
+    try:
+        bm_result = (
+            supabase.table("bookmarks")
+            .insert({"user_id": user_id, "scheme_id": scheme_id})
+            .execute()
+        )
+        return _safe_build_bookmark(bm_result.data[0], scheme)
+    except Exception as e:
+        print(f"[ADD BOOKMARK ERROR] {e}")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail="Bookmark save nahi ho paya")
 
 
 @router.delete("/{scheme_id}")
 def remove_bookmark(scheme_id: int, current_user: dict = Depends(get_current_user)):
     user_id = current_user["id"]
+    scheme_id = int(scheme_id)
 
     existing = (
         supabase.table("bookmarks")
@@ -101,7 +169,7 @@ def remove_bookmark(scheme_id: int, current_user: dict = Depends(get_current_use
         .execute()
     )
     if not existing.data:
-        raise HTTPException(status_code=404, detail="Bookmark nahi mila")
+        return {"message": "Bookmark pehle se nahi tha", "removed": True}
 
     supabase.table("bookmarks").delete().eq("user_id", user_id).eq("scheme_id", scheme_id).execute()
     return {"message": "Bookmark hataya gaya", "removed": True}

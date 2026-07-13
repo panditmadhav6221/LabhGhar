@@ -65,6 +65,10 @@ import LifeEventScreen from "./src/screens/LifeEventScreen";
 import NearbyServicesScreen from "./src/screens/NearbyServicesScreen";
 import AIChatScreen from "./src/screens/AIChatScreen";
 import EventDetailScreen from "./src/screens/EventDetailScreen";
+import ExamResultsScreen from "./src/screens/ExamResultsScreen";
+import CutoffTrackerScreen from "./src/screens/CutoffTrackerScreen";
+import CertificateGuideScreen from "./src/screens/CertificateGuideScreen";
+import ExamPreparationScreen from "./src/screens/ExamPreparationScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -167,6 +171,10 @@ function AppNavigator() {
 <Stack.Screen name="NearbyServices" component={NearbyServicesScreen} options={{ headerShown: false }} />
         <Stack.Screen name="AIChat" component={AIChatScreen} options={{ headerShown: false }} />
         <Stack.Screen name="EventDetail" component={EventDetailScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="ExamResults" component={ExamResultsScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="CutoffTracker" component={CutoffTrackerScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="CertificateGuide" component={CertificateGuideScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="ExamPreparation" component={ExamPreparationScreen} options={{ headerShown: false }} />
       </Stack.Navigator>
     </AuthGuard>
   );

@@ -102,6 +102,7 @@ const SchemeDetailScreen = ({ navigation, route }) => {
       Alert.alert(t.login, t.loginToBookmark);
       return;
     }
+    const schemeId = Number(scheme.id);
     const wasBookmarked = isBookmarked;
 
     // Optimistic update
@@ -109,9 +110,9 @@ const SchemeDetailScreen = ({ navigation, route }) => {
 
     try {
       if (wasBookmarked) {
-        await api.removeBookmark(scheme.id, token);
+        await api.removeBookmark(schemeId, token);
       } else {
-        await api.addBookmark(scheme.id, token);
+        await api.addBookmark(schemeId, token);
       }
     } catch (err) {
       // Rollback on error
@@ -129,7 +130,7 @@ const SchemeDetailScreen = ({ navigation, route }) => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await api.getScheme(scheme.id, token);
+        const res = await api.getScheme(Number(scheme.id), token);
         if (!cancelled && res && res.is_bookmarked !== undefined) {
           setIsBookmarked(res.is_bookmarked);
         }

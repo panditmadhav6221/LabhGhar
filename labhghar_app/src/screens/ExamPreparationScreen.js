@@ -138,12 +138,20 @@ export default function ExamPreparationScreen({ navigation }) {
     setBookmarks((prev) => ({ ...prev, [examId]: !prev[examId] }));
   };
 
-  const handleItemPress = (itemName, sectionName) => {
-    Alert.alert(
-      lang === "hi" ? sectionName : sectionName,
-      `${itemName}\n\n${lang === "hi" ? "जल्द आ रहा है!" : "Coming soon!"}`,
-      [{ text: "OK" }]
-    );
+  const handleItemPress = (itemName, sectionName, sectionIcon) => {
+    if (sectionIcon === "trophy") {
+      navigation.navigate("ExamResults");
+    } else if (sectionIcon === "card") {
+      navigation.navigate("ExamResults");
+    } else if (sectionIcon === "document-text") {
+      navigation.navigate("CutoffTracker");
+    } else {
+      Alert.alert(
+        lang === "hi" ? sectionName : sectionName,
+        `${itemName}\n\n${lang === "hi" ? "जल्द आ रहा है!" : "Coming soon!"}`,
+        [{ text: "OK" }]
+      );
+    }
   };
 
   const getStats = () => {
@@ -211,11 +219,7 @@ export default function ExamPreparationScreen({ navigation }) {
           <Text
             style={[styles.searchPlaceholder, { color: colors.textMuted }]}
             onPress={() => {
-              Alert.alert(
-                lang === "hi" ? "खोजें" : "Search",
-                lang === "hi" ? "खोज फ़ंक्शन जल्द आ रहा है!" : "Search coming soon!",
-                [{ text: "OK" }]
-              );
+              navigation.navigate("ExamResults");
             }}
           >
             {searchText || (lang === "hi" ? "परीक्षा खोजें..." : "Search exams...")}
@@ -374,7 +378,7 @@ export default function ExamPreparationScreen({ navigation }) {
                           <TouchableOpacity
                             key={iIdx}
                             style={[styles.itemRow, { borderBottomColor: colors.border }]}
-                            onPress={() => handleItemPress(item, section.nameEn)}
+                            onPress={() => handleItemPress(item, section.nameEn, section.icon)}
                             activeOpacity={0.7}
                           >
                             <View style={[styles.itemDot, { backgroundColor: selectedExam.color }]} />
@@ -426,6 +430,35 @@ export default function ExamPreparationScreen({ navigation }) {
             <Text style={[styles.emptySubText, { color: colors.textMuted }]}>
               {lang === "hi" ? "अलग कैटेगरी चुनकर देखें" : "Try selecting a different category"}
             </Text>
+          </View>
+        )}
+
+        {!selectedExam && (
+          <View style={[styles.quickLinksRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <TouchableOpacity
+              style={[styles.quickLinkBtn, { backgroundColor: "#9C27B015" }]}
+              onPress={() => navigation.navigate("ExamResults")}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="trophy" size={20} color="#9C27B0" />
+              <Text style={[styles.quickLinkText, { color: colors.text }]}>{lang === "hi" ? "परिणाम" : "Results"}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.quickLinkBtn, { backgroundColor: "#4CAF5015" }]}
+              onPress={() => navigation.navigate("CutoffTracker")}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="stats-chart" size={20} color="#4CAF50" />
+              <Text style={[styles.quickLinkText, { color: colors.text }]}>{lang === "hi" ? "कट-ऑफ" : "Cutoffs"}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.quickLinkBtn, { backgroundColor: "#FF980015" }]}
+              onPress={() => navigation.navigate("CertificateGuide")}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="document-lock" size={20} color="#FF9800" />
+              <Text style={[styles.quickLinkText, { color: colors.text }]}>{lang === "hi" ? "प्रमाणपत्र" : "Certs"}</Text>
+            </TouchableOpacity>
           </View>
         )}
 
@@ -579,6 +612,15 @@ const styles = StyleSheet.create({
   emptyBox: { alignItems: "center", paddingTop: 60 },
   emptyText: { marginTop: 14, fontSize: 16, fontWeight: "bold" },
   emptySubText: { marginTop: 6, fontSize: 12, textAlign: "center", lineHeight: 18 },
+  quickLinksRow: {
+    flexDirection: "row", borderRadius: 14, padding: 12,
+    gap: 8, marginTop: 4, borderWidth: 1,
+  },
+  quickLinkBtn: {
+    flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center",
+    paddingVertical: 10, borderRadius: 10, gap: 6,
+  },
+  quickLinkText: { fontSize: 12, fontWeight: "600" },
   infoBox: {
     flexDirection: "row", borderRadius: 14, padding: 14,
     gap: 10, alignItems: "flex-start", marginTop: 4, borderWidth: 1,

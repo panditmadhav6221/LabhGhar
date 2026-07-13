@@ -465,6 +465,32 @@ export default function HomeScreen({ navigation }) {
             <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "चरण दर चरण" : "Step by step"}</Text>
           </TouchableOpacity>
 
+          {/* 11. Exam Results */}
+          <TouchableOpacity
+            style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate("ExamPreparation")}
+          >
+            <View style={[styles.featureIconWrap, { backgroundColor: "#9C27B015" }]}>
+              <Ionicons name="school" size={24} color="#9C27B0" />
+            </View>
+            <Text style={[styles.featureTitle, { color: colors.text }]}>{lang === "hi" ? "परीक्षा हब" : "Exam Hub"}</Text>
+            <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "SSC/UPSC/IBPS" : "SSC/UPSC/IBPS"}</Text>
+          </TouchableOpacity>
+
+          {/* 12. Certificates */}
+          <TouchableOpacity
+            style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate("CertificateGuide")}
+          >
+            <View style={[styles.featureIconWrap, { backgroundColor: "#4CAF5015" }]}>
+              <Ionicons name="document-lock" size={24} color="#4CAF50" />
+            </View>
+            <Text style={[styles.featureTitle, { color: colors.text }]}>{lang === "hi" ? "प्रमाणपत्र" : "Certificates"}</Text>
+            <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "SC/ST/OBC/EWS" : "SC/ST/OBC/EWS"}</Text>
+          </TouchableOpacity>
+
         </View>
 
         {/* Two Main Buttons - Profile & Filter */}

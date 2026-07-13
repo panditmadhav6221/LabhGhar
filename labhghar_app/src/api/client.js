@@ -220,7 +220,7 @@ export async function getSchemes(filters = {}, token = "") {
 }
 
 export async function getScheme(id, token = "") {
-  return request(`/schemes/${id}`, { token });
+  return request(`/schemes/${Number(id)}`, { token });
 }
 
 // =======================
@@ -235,14 +235,14 @@ export async function addBookmark(id, token) {
   return request("/bookmarks", {
     method: "POST",
     body: JSON.stringify({
-      scheme_id: id,
+      scheme_id: Number(id),
     }),
     token,
   });
 }
 
 export async function removeBookmark(id, token) {
-  return request(`/bookmarks/${id}`, {
+  return request(`/bookmarks/${Number(id)}`, {
     method: "DELETE",
     token,
   });
@@ -530,4 +530,83 @@ export async function bookmarkCalendarEvent(eventId, reminderDate, reminderSet, 
 
 export async function getBookmarkedEvents(token) {
   return request("/calendar/bookmarks/list", { token });
+}
+
+// =======================
+// EXAMS
+// =======================
+
+export async function getExamCategories() {
+  return request("/exams");
+}
+
+export async function getExamsByCategory(category) {
+  return request(`/exams/${category}`);
+}
+
+export async function getExamResults(filters = {}) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([k, v]) => { if (v) params.append(k, v); });
+  return request(`/exams/results/list${params.toString() ? "?" + params : ""}`);
+}
+
+export async function getExamResultDetail(resultId) {
+  return request(`/exams/results/${resultId}`);
+}
+
+export async function getAdmitCards(filters = {}) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([k, v]) => { if (v) params.append(k, v); });
+  return request(`/exams/admit-cards/list${params.toString() ? "?" + params : ""}`);
+}
+
+export async function getAnswerKeys(filters = {}) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([k, v]) => { if (v) params.append(k, v); });
+  return request(`/exams/answer-keys/list${params.toString() ? "?" + params : ""}`);
+}
+
+export async function getCutoffs(filters = {}) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([k, v]) => { if (v) params.append(k, v); });
+  return request(`/exams/cutoffs/list${params.toString() ? "?" + params : ""}`);
+}
+
+export async function getCutoffDetail(cutoffId) {
+  return request(`/exams/cutoffs/${cutoffId}`);
+}
+
+export async function getInterviews(filters = {}) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([k, v]) => { if (v) params.append(k, v); });
+  return request(`/exams/interviews/list${params.toString() ? "?" + params : ""}`);
+}
+
+export async function getExamCalendar() {
+  return request("/exams/calendar/list");
+}
+
+export async function searchExams(query) {
+  return request(`/exams/search?q=${encodeURIComponent(query)}`);
+}
+
+// =======================
+// CERTIFICATES
+// =======================
+
+export async function getCertificates(category = "") {
+  const params = category ? `?category=${category}` : "";
+  return request(`/certificates${params}`);
+}
+
+export async function getCertificateCategories() {
+  return request("/certificates/categories");
+}
+
+export async function getCertificateDetail(certId) {
+  return request(`/certificates/${certId}`);
+}
+
+export async function searchCertificates(query) {
+  return request(`/certificates/search/${encodeURIComponent(query)}`);
 }

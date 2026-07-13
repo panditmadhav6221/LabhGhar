@@ -254,13 +254,14 @@ export default function SchemeListScreen({ route, navigation }) {
       Alert.alert(t.login, t.loginToBookmark);
       return;
     }
+    const schemeId = Number(scheme.id);
     const wasBookmarked = scheme.is_bookmarked;
-    setBookmarkLoading((prev) => ({ ...prev, [scheme.id]: true }));
+    setBookmarkLoading((prev) => ({ ...prev, [schemeId]: true }));
 
     // Optimistic update
     setSchemes((prev) =>
       prev.map((s) =>
-        s.id === scheme.id
+        Number(s.id) === schemeId
           ? { ...s, is_bookmarked: !s.is_bookmarked }
           : s
       )
@@ -268,15 +269,15 @@ export default function SchemeListScreen({ route, navigation }) {
 
     try {
       if (wasBookmarked) {
-        await api.removeBookmark(scheme.id, token);
+        await api.removeBookmark(schemeId, token);
       } else {
-        await api.addBookmark(scheme.id, token);
+        await api.addBookmark(schemeId, token);
       }
     } catch (err) {
       // Rollback on error
       setSchemes((prev) =>
         prev.map((s) =>
-          s.id === scheme.id
+          Number(s.id) === schemeId
             ? { ...s, is_bookmarked: wasBookmarked }
             : s
         )
@@ -286,7 +287,7 @@ export default function SchemeListScreen({ route, navigation }) {
         lang === "hi" ? "Bookmark update nahi ho paya" : "Could not update bookmark"
       );
     } finally {
-      setBookmarkLoading((prev) => ({ ...prev, [scheme.id]: false }));
+      setBookmarkLoading((prev) => ({ ...prev, [schemeId]: false }));
     }
   };
 

@@ -83,13 +83,14 @@ const BookmarksScreen = ({ navigation }) => {
   }, [fetchBookmarks]);
 
   const removeBookmark = useCallback((schemeId) => {
+    const numId = Number(schemeId);
     const handleRemove = async () => {
-      setRemovingId(schemeId);
+      setRemovingId(numId);
       try {
-        await api.removeBookmark(schemeId, token);
+        await api.removeBookmark(numId, token);
         setBookmarks((prev) => prev.filter((b) => {
           const scheme = b.scheme || b;
-          return scheme.id !== schemeId;
+          return Number(scheme.id) !== numId;
         }));
       } catch (err) {
         Alert.alert(
