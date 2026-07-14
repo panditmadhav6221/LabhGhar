@@ -277,7 +277,7 @@ export default function HomeScreen({ navigation }) {
               colors={colors}
               onPress={() => {
                 setMenuVisible(false);
-                Linking.openURL("mailto:support@labhghar.com");
+                navigation.navigate("HelpSupport");
               }}
             />
             <MenuItem

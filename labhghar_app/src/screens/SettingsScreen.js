@@ -224,7 +224,7 @@ export default function SettingsScreen({ navigation }) {
             icon="help-circle"
             iconBg="#9C27B0"
             label={lang === "hi" ? "सहायता और सपोर्ट" : "Help & Support"}
-            onPress={() => Linking.openURL("mailto:support@labhghar.com")}
+            onPress={() => navigation.navigate("HelpSupport")}
             right={<Ionicons name="chevron-forward" size={20} color={colors.textMuted} />}
             last
           />

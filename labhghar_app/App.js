@@ -75,6 +75,7 @@ import ScholarshipListingScreen from "./src/screens/ScholarshipListingScreen";
 import ScholarshipDetailScreen from "./src/screens/ScholarshipDetailScreen";
 import ScholarshipCalendarScreen from "./src/screens/ScholarshipCalendarScreen";
 import ScholarshipProgressScreen from "./src/screens/ScholarshipProgressScreen";
+import HelpSupportScreen from "./src/screens/HelpSupportScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -168,6 +169,7 @@ function AppNavigator() {
         <Stack.Screen name="Dashboard" component={DashboardScreen} options={{ headerShown: false }} />
         <Stack.Screen name="SchemeComparison" component={SchemeComparisonScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Feedback" component={FeedbackScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="HelpSupport" component={HelpSupportScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Referral" component={ReferralScreen} options={{ headerShown: false }} />
         <Stack.Screen name="DownloadCenter" component={DownloadCenterScreen} options={{ headerShown: false }} />
         <Stack.Screen name="ScholarshipTracker" component={ScholarshipTrackerScreen} options={{ headerShown: false }} />
