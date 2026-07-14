@@ -90,12 +90,18 @@ async function request(path, options = {}) {
       } catch (e) { }
 
       if (!res.ok) {
-        throw new Error(data.detail || data.message || `Server error (${res.status})`);
+        const err = new Error(data.detail || data.message || `Server error (${res.status})`);
+        err.status = res.status;
+        throw err;
       }
 
       return data;
     } catch (err) {
       lastError = err;
+
+      if (err.status === 401 || err.status === 403 || err.status === 404) {
+        throw err;
+      }
 
       if (err.message && !err.message.includes("Server error")) {
         if (err.name === "AbortError" || err.message.includes("abort")) {

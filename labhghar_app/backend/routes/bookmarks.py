@@ -109,6 +109,48 @@ def get_bookmarks(current_user: dict = Depends(get_current_user)):
         s = schemes_map.get(b["scheme_id"])
         if s:
             result.append(_safe_build_bookmark(b, s))
+        else:
+            result.append({
+                "id": b["id"],
+                "scheme": {
+                    "id": b["scheme_id"],
+                    "title": "Scheme unavailable",
+                    "title_hi": "योजना उपलब्ध नहीं",
+                    "category": "General",
+                    "state": "national",
+                    "benefit": "This scheme is no longer available.",
+                    "benefit_hi": "यह योजना अब उपलब्ध नहीं है।",
+                    "department": "",
+                    "department_hi": "",
+                    "max_age": 0,
+                    "gender": "All",
+                    "income": "",
+                    "education": "",
+                    "employment": "",
+                    "scheme_type": "",
+                    "minority": "No",
+                    "disability": "No",
+                    "marital_status": "Any",
+                    "children": "Any",
+                    "family_income": "LIG",
+                    "urban_rural": "Any",
+                    "farmer_type": "Any",
+                    "occupation": "Any",
+                    "description": "This scheme is no longer available.",
+                    "description_hi": "यह योजना अब उपलब्ध नहीं है।",
+                    "documents": [],
+                    "official_link": None,
+                    "apply_link": None,
+                    "is_bookmarked": True,
+                    "start_date": None,
+                    "last_date_to_apply": None,
+                    "status": "closed",
+                    "scheme_level": "central",
+                    "last_updated_at": None,
+                    "source": "",
+                },
+                "created_at": str(b.get("created_at", "")),
+            })
     return result
 
 

@@ -5,7 +5,6 @@ import {
   Text,
   FlatList,
   TouchableOpacity,
-  Pressable,
   StyleSheet,
   TextInput,
   Alert,
@@ -113,7 +112,6 @@ export default function SchemeListScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
-  const [bookmarkLoading, setBookmarkLoading] = useState({});
   const [offline, setOffline] = useState(false);
   const [sortBy, setSortBy] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -251,18 +249,20 @@ export default function SchemeListScreen({ route, navigation }) {
 
   const toggleBookmark = async (scheme) => {
     if (!token) {
-      Alert.alert(t.login, t.loginToBookmark);
+      Alert.alert(
+        t.login || "Login Zaroori Hai",
+        t.loginToBookmark || "Bookmark karne ke liye pehle login karein."
+      );
       return;
     }
     const schemeId = Number(scheme.id);
-    const wasBookmarked = scheme.is_bookmarked;
-    setBookmarkLoading((prev) => ({ ...prev, [schemeId]: true }));
+    if (!schemeId || isNaN(schemeId)) return;
+    const wasBookmarked = !!scheme.is_bookmarked;
 
-    // Optimistic update
     setSchemes((prev) =>
       prev.map((s) =>
         Number(s.id) === schemeId
-          ? { ...s, is_bookmarked: !s.is_bookmarked }
+          ? { ...s, is_bookmarked: !wasBookmarked }
           : s
       )
     );
@@ -274,7 +274,6 @@ export default function SchemeListScreen({ route, navigation }) {
         await api.addBookmark(schemeId, token);
       }
     } catch (err) {
-      // Rollback on error
       setSchemes((prev) =>
         prev.map((s) =>
           Number(s.id) === schemeId
@@ -282,12 +281,9 @@ export default function SchemeListScreen({ route, navigation }) {
             : s
         )
       );
-      Alert.alert(
-        lang === "hi" ? "त्रुटि" : "Error",
-        lang === "hi" ? "Bookmark update nahi ho paya" : "Could not update bookmark"
-      );
-    } finally {
-      setBookmarkLoading((prev) => ({ ...prev, [schemeId]: false }));
+      if (__DEV__) {
+        console.log("[Bookmark Error]", err.message);
+      }
     }
   };
 
@@ -376,22 +372,18 @@ export default function SchemeListScreen({ route, navigation }) {
             </View>
           </View>
         </TouchableOpacity>
-        <Pressable
+        <TouchableOpacity
           onPress={() => toggleBookmark(item)}
-          disabled={!!bookmarkLoading[item.id]}
           style={styles.bookmarkBtnAbsolute}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          activeOpacity={0.6}
         >
-          {bookmarkLoading[item.id] ? (
-            <ActivityIndicator size="small" color={colors.danger} />
-          ) : (
-            <Ionicons
-              name={item.is_bookmarked ? "heart" : "heart-outline"}
-              size={22}
-              color={item.is_bookmarked ? colors.danger : colors.textMuted}
-            />
-          )}
-        </Pressable>
+          <Ionicons
+            name={item.is_bookmarked ? "heart" : "heart-outline"}
+            size={22}
+            color={item.is_bookmarked ? (colors.danger || "#ef4444") : colors.textMuted}
+          />
+        </TouchableOpacity>
       </View>
     );
   };

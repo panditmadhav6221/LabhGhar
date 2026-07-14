@@ -103,6 +103,7 @@ const SchemeDetailScreen = ({ navigation, route }) => {
       return;
     }
     const schemeId = Number(scheme.id);
+    if (!schemeId || isNaN(schemeId)) return;
     const wasBookmarked = isBookmarked;
 
     // Optimistic update
@@ -115,12 +116,7 @@ const SchemeDetailScreen = ({ navigation, route }) => {
         await api.addBookmark(schemeId, token);
       }
     } catch (err) {
-      // Rollback on error
       setIsBookmarked(wasBookmarked);
-      Alert.alert(
-        lang === "hi" ? "त्रुटि" : "Error",
-        lang === "hi" ? "Bookmark update nahi ho paya" : "Could not update bookmark"
-      );
     }
   };
 
