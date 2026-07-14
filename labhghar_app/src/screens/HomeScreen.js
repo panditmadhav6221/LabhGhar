@@ -148,7 +148,10 @@ export default function HomeScreen({ navigation }) {
 
       {/* Quick Menu Dropdown */}
       {quickMenuVisible && (
-        <View style={[styles.quickMenuDropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View
+          style={[styles.quickMenuDropdown, { backgroundColor: colors.card, borderColor: colors.border }]}
+          onTouchStart={(e) => e.stopPropagation()}
+        >
           <ScrollView
             style={styles.quickMenuScroll}
             showsVerticalScrollIndicator={true}
@@ -157,6 +160,7 @@ export default function HomeScreen({ navigation }) {
             <TouchableOpacity
               style={[styles.quickMenuItem, { borderBottomColor: colors.border }]}
               onPress={() => { setQuickMenuVisible(false); navigation.navigate("StateDashboard"); }}
+              delayPressIn={0}
             >
               <Ionicons name="location" size={18} color="#000080" />
               <Text style={[styles.quickMenuText, { color: colors.text }]}>{lang === "hi" ? "राज्य डैशबोर्ड" : "State Dashboard"}</Text>
@@ -164,6 +168,7 @@ export default function HomeScreen({ navigation }) {
             <TouchableOpacity
               style={[styles.quickMenuItem, { borderBottomColor: colors.border }]}
               onPress={() => { setQuickMenuVisible(false); navigation.navigate("ScholarshipList"); }}
+              delayPressIn={0}
             >
               <Ionicons name="school" size={18} color="#00BCD4" />
               <Text style={[styles.quickMenuText, { color: colors.text }]}>{lang === "hi" ? "छात्रवृत्ति" : "Scholarships"}</Text>
@@ -171,6 +176,7 @@ export default function HomeScreen({ navigation }) {
             <TouchableOpacity
               style={[styles.quickMenuItem, { borderBottomColor: colors.border }]}
               onPress={() => { setQuickMenuVisible(false); navigation.navigate("DownloadCenter"); }}
+              delayPressIn={0}
             >
               <Ionicons name="download" size={18} color="#607D8B" />
               <Text style={[styles.quickMenuText, { color: colors.text }]}>{lang === "hi" ? "डाउनलोड" : "Downloads"}</Text>
@@ -178,6 +184,7 @@ export default function HomeScreen({ navigation }) {
             <TouchableOpacity
               style={[styles.quickMenuItem, { borderBottomColor: colors.border }]}
               onPress={() => { setQuickMenuVisible(false); navigation.navigate("ExamPreparation"); }}
+              delayPressIn={0}
             >
               <Ionicons name="school-outline" size={18} color="#FF9800" />
               <Text style={[styles.quickMenuText, { color: colors.text }]}>{lang === "hi" ? "परीक्षा तैयारी" : "Exam Prep"}</Text>
@@ -185,6 +192,7 @@ export default function HomeScreen({ navigation }) {
             <TouchableOpacity
               style={[styles.quickMenuItem, { borderBottomColor: colors.border }]}
               onPress={() => { setQuickMenuVisible(false); navigation.navigate("CertificateGuide"); }}
+              delayPressIn={0}
             >
               <Ionicons name="document-lock-outline" size={18} color="#3F51B5" />
               <Text style={[styles.quickMenuText, { color: colors.text }]}>{lang === "hi" ? "प्रमाणपत्र" : "Certificates"}</Text>
@@ -192,6 +200,7 @@ export default function HomeScreen({ navigation }) {
             <TouchableOpacity
               style={[styles.quickMenuItem, { borderBottomColor: colors.border }]}
               onPress={() => { setQuickMenuVisible(false); navigation.navigate("Calendar"); }}
+              delayPressIn={0}
             >
               <Ionicons name="calendar-outline" size={18} color="#E91E63" />
               <Text style={[styles.quickMenuText, { color: colors.text }]}>{lang === "hi" ? "कैलेंडर" : "Calendar"}</Text>
@@ -199,6 +208,7 @@ export default function HomeScreen({ navigation }) {
             <TouchableOpacity
               style={[styles.quickMenuItem, { borderBottomColor: colors.border }]}
               onPress={() => { setQuickMenuVisible(false); navigation.navigate("NearbyServices"); }}
+              delayPressIn={0}
             >
               <Ionicons name="location-outline" size={18} color="#4CAF50" />
               <Text style={[styles.quickMenuText, { color: colors.text }]}>{lang === "hi" ? "नज़दीकी सेवाएं" : "Nearby Services"}</Text>
@@ -206,6 +216,7 @@ export default function HomeScreen({ navigation }) {
             <TouchableOpacity
               style={styles.quickMenuItem}
               onPress={() => { setQuickMenuVisible(false); navigation.navigate("Dashboard"); }}
+              delayPressIn={0}
             >
               <Ionicons name="grid-outline" size={18} color="#009688" />
               <Text style={[styles.quickMenuText, { color: colors.text }]}>{lang === "hi" ? "डैशबोर्ड" : "Dashboard"}</Text>
