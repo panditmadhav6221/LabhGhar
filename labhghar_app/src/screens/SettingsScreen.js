@@ -245,8 +245,8 @@ export default function SettingsScreen({ navigation }) {
           <SettingRow
             icon="school"
             iconBg="#00BCD4"
-            label={lang === "hi" ? "छात्रवृत्ति ट्रैकर" : "Scholarship Tracker"}
-            onPress={() => navigation.navigate("ScholarshipTracker")}
+            label={lang === "hi" ? "छात्रवृत्ति" : "Scholarships"}
+            onPress={() => navigation.navigate("ScholarshipList")}
             right={<Ionicons name="chevron-forward" size={20} color={colors.textMuted} />}
           />
           <SettingRow

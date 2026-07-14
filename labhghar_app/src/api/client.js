@@ -352,7 +352,7 @@ export async function deleteApplication(id, token) {
 }
 
 // =======================
-// SCHOLARSHIPS
+// SCHOLARSHIPS (Enhanced)
 // =======================
 
 export async function getScholarships(category, token) {
@@ -360,11 +360,110 @@ export async function getScholarships(category, token) {
   return request(`/scholarships${params}`, { token });
 }
 
+export async function getScholarshipsList(filters = {}, token = "") {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") {
+      params.append(key, value);
+    }
+  });
+  return request(`/scholarships${params.toString() ? "?" + params : ""}`, { token });
+}
+
+export async function getScholarship(id, token = "") {
+  return request(`/scholarships/${Number(id)}`, { token });
+}
+
+export async function getScholarshipCount(token) {
+  return request("/scholarships/count", { token });
+}
+
+export async function getUpcomingScholarships(days = 30, token = "") {
+  return request(`/scholarships/upcoming?days=${days}`, { token });
+}
+
+export async function getClosingSoonScholarships(token = "") {
+  return request("/scholarships/closing-soon", { token });
+}
+
 export async function toggleScholarshipApply(scholarshipId, token) {
   return request(`/scholarships/${scholarshipId}/apply`, {
     method: "POST",
     token,
   });
+}
+
+export async function getScholarshipCalendar(month, year, token = "") {
+  const params = new URLSearchParams();
+  if (month) params.append("month", month);
+  if (year) params.append("year", year);
+  return request(`/scholarships/calendar${params.toString() ? "?" + params : ""}`, { token });
+}
+
+export async function getScholarshipBookmarks(token) {
+  return request("/scholarships/bookmarks/list", { token });
+}
+
+export async function addScholarshipBookmark(scholarshipId, token) {
+  return request("/scholarships/bookmarks", {
+    method: "POST",
+    body: JSON.stringify({ scholarship_id: Number(scholarshipId) }),
+    token,
+  });
+}
+
+export async function removeScholarshipBookmark(scholarshipId, token) {
+  return request(`/scholarships/bookmarks/${Number(scholarshipId)}`, {
+    method: "DELETE",
+    token,
+  });
+}
+
+export async function getScholarshipProgress(token) {
+  return request("/scholarships/progress/list", { token });
+}
+
+export async function updateScholarshipProgress(data, token) {
+  return request("/scholarships/progress", {
+    method: "POST",
+    body: JSON.stringify(data),
+    token,
+  });
+}
+
+export async function getScholarshipProfile(token) {
+  return request("/scholarships/profile/me", { token });
+}
+
+export async function updateScholarshipProfile(data, token) {
+  return request("/scholarships/profile", {
+    method: "POST",
+    body: JSON.stringify(data),
+    token,
+  });
+}
+
+export async function checkScholarshipEligibility(token) {
+  return request("/scholarships/eligibility/check", { token });
+}
+
+export async function createScholarshipReminder(data, token) {
+  return request("/scholarships/reminders", {
+    method: "POST",
+    body: JSON.stringify(data),
+    token,
+  });
+}
+
+export async function removeScholarshipReminder(scholarshipId, token) {
+  return request(`/scholarships/reminders/${Number(scholarshipId)}`, {
+    method: "DELETE",
+    token,
+  });
+}
+
+export async function getScholarshipReminders(token) {
+  return request("/scholarships/reminders/list", { token });
 }
 
 // =======================

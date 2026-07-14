@@ -69,6 +69,10 @@ import ExamResultsScreen from "./src/screens/ExamResultsScreen";
 import CutoffTrackerScreen from "./src/screens/CutoffTrackerScreen";
 import CertificateGuideScreen from "./src/screens/CertificateGuideScreen";
 import ExamPreparationScreen from "./src/screens/ExamPreparationScreen";
+import ScholarshipListingScreen from "./src/screens/ScholarshipListingScreen";
+import ScholarshipDetailScreen from "./src/screens/ScholarshipDetailScreen";
+import ScholarshipCalendarScreen from "./src/screens/ScholarshipCalendarScreen";
+import ScholarshipProgressScreen from "./src/screens/ScholarshipProgressScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -175,6 +179,10 @@ function AppNavigator() {
         <Stack.Screen name="CutoffTracker" component={CutoffTrackerScreen} options={{ headerShown: false }} />
         <Stack.Screen name="CertificateGuide" component={CertificateGuideScreen} options={{ headerShown: false }} />
         <Stack.Screen name="ExamPreparation" component={ExamPreparationScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="ScholarshipList" component={ScholarshipListingScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="ScholarshipDetail" component={ScholarshipDetailScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="ScholarshipCalendar" component={ScholarshipCalendarScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="ScholarshipProgress" component={ScholarshipProgressScreen} options={{ headerShown: false }} />
       </Stack.Navigator>
     </AuthGuard>
   );

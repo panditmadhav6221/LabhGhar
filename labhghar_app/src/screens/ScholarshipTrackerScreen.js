@@ -221,6 +221,11 @@ export default function ScholarshipTrackerScreen({ navigation }) {
                 key={scholarship.id}
                 style={[styles.card, { backgroundColor: colors.card, borderColor: deadlineColor + "30" }]}
               >
+                <TouchableOpacity
+                  style={{ flex: 1 }}
+                  onPress={() => navigation.navigate("ScholarshipDetail", { scholarship })}
+                  activeOpacity={0.7}
+                >
                 <View style={styles.cardTop}>
                   <View style={[styles.categoryBadge, { backgroundColor: catColor + "18" }]}>
                     <Text style={[styles.categoryText, { color: catColor }]}>{scholarship.category}</Text>
@@ -288,6 +293,7 @@ export default function ScholarshipTrackerScreen({ navigation }) {
                     </Text>
                   </TouchableOpacity>
                 </View>
+                </TouchableOpacity>
               </View>
             );
           })

@@ -802,9 +802,9 @@ const styles = StyleSheet.create({
   },
   toggleText: { fontSize: 12, fontWeight: "600" },
 
-  statesGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 16 },
+  statesGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 16, justifyContent: "center" },
   stateCard: {
-    width: (width - 42) / 3, paddingVertical: 14, borderRadius: 12,
+    width: (width - 52) / 3, paddingVertical: 14, borderRadius: 12,
     borderWidth: 1, alignItems: "center", gap: 6,
   },
   stateCardIcon: {

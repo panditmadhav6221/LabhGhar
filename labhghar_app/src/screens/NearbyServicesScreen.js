@@ -28,6 +28,8 @@ const CACHE_SERVICES_KEY = "@nearby_services_cache";
 
 const CATEGORY_ICONS = {
   "Government Office": { icon: "business", color: "#4f46e5" },
+  "Government Schools": { icon: "school", color: "#8b5cf6" },
+  "Colleges": { icon: "library", color: "#6d28d9" },
   "Hospital": { icon: "medical", color: "#ef4444" },
   "Aadhaar Centre": { icon: "finger-print", color: "#0ea5e9" },
   "CSC Centres": { icon: "card", color: "#10b981" },
@@ -39,11 +41,14 @@ const CATEGORY_ICONS = {
 
 const SERVICE_DOCUMENTS = {
   "Government Office": ["Application Form", "Aadhaar Card", "Address Proof", "Passport Photo"],
+  "Government Schools": ["Aadhaar Card", "Transfer Certificate (TC)", "Previous Marksheet", "Birth Certificate"],
+  "Colleges": ["Aadhaar Card", "10th & 12th Marksheet", "Migration Certificate", "Income Certificate (for fee waiver)"],
   "Hospital": ["Aadhaar Card", "Health Insurance Card / Ayushman Card", "Previous Prescriptions"],
   "Aadhaar Centre": ["Birth Certificate / Identity Proof", "Address Proof (Electricity Bill / Passport)"],
   "CSC Centres": ["Aadhaar Card", "Income Certificate Proof", "Photo Graph"],
   "RTO Offices": ["Learner License Document", "Age Proof", "Address Proof", "Vehicle Registration Copy"],
   "Passport Seva Kendras": ["Aadhaar Card", "Birth Certificate", "10th Marksheet", "Address Proof"],
+  "Police Stations": ["Aadhaar Card", "Complaint Copy / FIR Form", "Identity Proof"],
 };
 
 export default function NearbyServicesScreen({ navigation, route }) {
@@ -826,6 +831,8 @@ const pinColor = (category) => CATEGORY_ICONS[category]?.color || "#4f46e5";
 const translateCategory = (cat) => {
   const mapping = {
     "Government Office": "सरकारी कार्यालय",
+    "Government Schools": "सरकारी स्कूल",
+    "Colleges": "कॉलेज",
     "Hospital": "अस्पताल",
     "Aadhaar Centre": "आधार केंद्र",
     "CSC Centres": "सीएससी केंद्र",

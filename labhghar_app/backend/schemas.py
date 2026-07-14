@@ -144,6 +144,89 @@ class BookmarkResponse(BaseModel):
         from_attributes = True
 
 
+# ---- Scholarship Schemas ----
+class ScholarshipResponse(BaseModel):
+    id: int
+    name_en: Optional[str] = ""
+    name_hi: Optional[str] = ""
+    provider_en: Optional[str] = ""
+    provider_hi: Optional[str] = ""
+    scholarship_type: Optional[str] = "Government"
+    category: Optional[str] = "General"
+    amount: Optional[str] = ""
+    amount_numeric: Optional[int] = 0
+    description_en: Optional[str] = ""
+    description_hi: Optional[str] = ""
+    benefits_en: Optional[str] = ""
+    benefits_hi: Optional[str] = ""
+    eligibility_en: Optional[str] = ""
+    eligibility_hi: Optional[str] = ""
+    state: Optional[str] = "All India"
+    gender: Optional[str] = "All"
+    income_limit: Optional[str] = ""
+    education_level: Optional[str] = ""
+    course: Optional[str] = ""
+    application_start: Optional[str] = None
+    deadline: Optional[str] = None
+    result_date: Optional[str] = None
+    renewal_date: Optional[str] = ""
+    renewal_info_en: Optional[str] = ""
+    renewal_info_hi: Optional[str] = ""
+    official_website: Optional[str] = ""
+    apply_link: Optional[str] = ""
+    contact_details: Optional[str] = ""
+    contact_details_hi: Optional[str] = ""
+    required_documents: List[str] = []
+    application_process_en: Optional[str] = ""
+    application_process_hi: Optional[str] = ""
+    faqs: List[dict] = []
+    tags: List[str] = []
+    status: Optional[str] = "Open"
+    is_active: bool = True
+    is_bookmarked: bool = False
+    applied: bool = False
+    view_count: int = 0
+    last_updated_at: Optional[str] = None
+    created_at: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class ScholarshipBookmarkCreate(BaseModel):
+    scholarship_id: int
+
+
+class ScholarshipProgressUpdate(BaseModel):
+    scholarship_id: int
+    status: Optional[str] = None
+    documents_ready: Optional[bool] = None
+    application_started: Optional[bool] = None
+    submitted: Optional[bool] = None
+    under_verification: Optional[bool] = None
+    approved: Optional[bool] = None
+    scholarship_released: Optional[bool] = None
+    notes: Optional[str] = None
+
+
+class ScholarshipProfileUpdate(BaseModel):
+    state: Optional[str] = None
+    category: Optional[str] = None
+    gender: Optional[str] = None
+    annual_income: Optional[str] = None
+    education_level: Optional[str] = None
+    course: Optional[str] = None
+    academic_year: Optional[str] = None
+    college_type: Optional[str] = None
+    disability_status: Optional[str] = None
+
+
+class ScholarshipReminderCreate(BaseModel):
+    scholarship_id: int
+    reminder_type: str = "deadline"
+    reminder_date: str
+
+
 # ---- Nearby Services & Camps Schemas ----
 class NearbyServiceResponse(BaseModel):
     id: str

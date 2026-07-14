@@ -368,7 +368,9 @@ const SchemeDetailScreen = ({ navigation, route }) => {
               if (title.includes("aadhaar") || title.includes("uidai") || dept.includes("aadhaar") || title.includes("आधार")) return "Aadhaar Centre";
               if (title.includes("licence") || title.includes("rto") || title.includes("driving") || dept.includes("transport") || title.includes("ड्राइविंग")) return "RTO Offices";
               if (title.includes("kisan") || title.includes("farm") || dept.includes("agriculture") || title.includes("किसान")) return "Government Office";
-              if (title.includes("scholarship") || title.includes("school") || dept.includes("education") || title.includes("छात्रवृत्ति")) return "CSC Centres";
+              if (title.includes("college") || title.includes("university") || title.includes("degree") || title.includes("higher education") || title.includes("विश्वविद्यालय") || title.includes("स्नातक") || title.includes("महाविद्यालय")) return "Colleges";
+              if (title.includes("scholarship") || title.includes("school") || dept.includes("education") || title.includes("छात्रवृत्ति") || title.includes("स्कूल") || title.includes("विद्यालय")) return "Government Schools";
+              if (title.includes("police") || title.includes("fir") || title.includes("complaint") || title.includes("safety") || title.includes("पुलिस") || title.includes("कोतवाली")) return "Police Stations";
               if (title.includes("ayushman") || title.includes("health") || title.includes("medical") || dept.includes("health") || title.includes("आयुष्मान")) return "Hospital";
               return "Government Office";
             };
