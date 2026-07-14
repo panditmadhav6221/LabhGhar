@@ -263,6 +263,15 @@ export default function HomeScreen({ navigation }) {
               }}
             />
             <MenuItem
+              icon="calendar-outline"
+              label={lang === "hi" ? "कैलेंडर" : "Calendar"}
+              colors={colors}
+              onPress={() => {
+                setMenuVisible(false);
+                navigation.navigate("Calendar");
+              }}
+            />
+            <MenuItem
               icon="help-circle-outline"
               label={lang === "hi" ? "सहायता और सपोर्ट" : "Help & Support"}
               colors={colors}
@@ -458,19 +467,6 @@ export default function HomeScreen({ navigation }) {
             <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "स्थिति देखें" : "Track status"}</Text>
           </TouchableOpacity>
 
-          {/* 9. Nearby */}
-          <TouchableOpacity
-            style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-            activeOpacity={0.7}
-            onPress={() => navigation.navigate("NearbyServices")}
-          >
-            <View style={[styles.featureIconWrap, { backgroundColor: "#00008015" }]}>
-              <Ionicons name="compass" size={24} color="#000080" />
-            </View>
-            <Text style={[styles.featureTitle, { color: colors.text }]}>{lang === "hi" ? "नज़दीकी सेवाएं" : "Nearby"}</Text>
-            <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "कार्यालय/अस्पताल" : "Offices/Hospitals"}</Text>
-          </TouchableOpacity>
-
           {/* 10. How to Apply */}
           <TouchableOpacity
             style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -495,19 +491,6 @@ export default function HomeScreen({ navigation }) {
             </View>
             <Text style={[styles.featureTitle, { color: colors.text }]}>{lang === "hi" ? "परीक्षा हब" : "Exam Hub"}</Text>
             <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "SSC/UPSC/IBPS" : "SSC/UPSC/IBPS"}</Text>
-          </TouchableOpacity>
-
-          {/* 12. Certificates */}
-          <TouchableOpacity
-            style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-            activeOpacity={0.7}
-            onPress={() => navigation.navigate("CertificateList")}
-          >
-            <View style={[styles.featureIconWrap, { backgroundColor: "#4CAF5015" }]}>
-              <Ionicons name="document-lock" size={24} color="#4CAF50" />
-            </View>
-            <Text style={[styles.featureTitle, { color: colors.text }]}>{lang === "hi" ? "प्रमाणपत्र" : "Certificates"}</Text>
-            <Text style={[styles.featureSub, { color: colors.textMuted }]}>{lang === "hi" ? "SC/ST/OBC/EWS" : "SC/ST/OBC/EWS"}</Text>
           </TouchableOpacity>
 
         </View>

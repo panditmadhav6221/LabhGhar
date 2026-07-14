@@ -245,37 +245,41 @@ export default function CertificateListingScreen({ navigation }) {
       </View>
 
       {/* Category Chips */}
-      <FlatList
-        data={CATEGORIES}
-        renderItem={renderCategoryChip}
-        keyExtractor={(item) => item.key}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipList}
-      />
+      <View style={styles.chipContainer}>
+        <FlatList
+          data={CATEGORIES}
+          renderItem={renderCategoryChip}
+          keyExtractor={(item) => item.key}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipList}
+        />
+      </View>
 
       {/* Certificate List */}
-      {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.navyBlue} />
-        </View>
-      ) : certs.length === 0 ? (
-        <View style={styles.center}>
-          <Ionicons name="document-text-outline" size={48} color={colors.textMuted} />
-          <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-            {t("No certificates found", "कोई प्रमाणपत्र नहीं मिला")}
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={certs}
-          renderItem={renderCertCard}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          showsVerticalScrollIndicator={false}
-        />
-      )}
+      <View style={styles.listContainer}>
+        {loading ? (
+          <View style={styles.center}>
+            <ActivityIndicator size="large" color={colors.navyBlue} />
+          </View>
+        ) : certs.length === 0 ? (
+          <View style={styles.center}>
+            <Ionicons name="document-text-outline" size={48} color={colors.textMuted} />
+            <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+              {t("No certificates found", "कोई प्रमाणपत्र नहीं मिला")}
+            </Text>
+          </View>
+        ) : (
+          <FlatList
+            data={certs}
+            renderItem={renderCertCard}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.listContent}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+            showsVerticalScrollIndicator={false}
+          />
+        )}
+      </View>
     </SafeAreaView>
   );
 }
@@ -313,11 +317,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   searchInput: { flex: 1, fontSize: 14, padding: 0 },
+  chipContainer: { maxHeight: 50 },
   chipList: {
     paddingHorizontal: 16,
     paddingVertical: 8,
     gap: 8,
   },
+  listContainer: { flex: 1 },
   chip: {
     flexDirection: "row",
     alignItems: "center",
