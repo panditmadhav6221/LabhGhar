@@ -22,6 +22,14 @@ from routes.certificates import router as certificates_router
 import logging
 import os
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+logging.getLogger("urllib3").setLevel(logging.WARNING)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
 logger = logging.getLogger("labhghar")
 
 SCHEME_UPDATE_INTERVAL = 6 * 3600  # 6 hours in seconds

@@ -1,90 +1,88 @@
-import requests
-from bs4 import BeautifulSoup
-import re
+import logging
 import time
-import json
-from typing import List, Dict, Optional
+import re
 from datetime import datetime, date
+from typing import List, Dict, Optional
 
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
-    "Accept-Language": "en-US,en;q=0.9,hi;q=0.8",
-}
+from bs4 import BeautifulSoup
+from scrapers.utils import safe_request, run_parallel
+from scrapers.nrega_api import fetch_nrega_schemes
 
+logger = logging.getLogger("labhghar.scraper.schemes")
+
+CACHE_TTL = 3600
 _schemes_cache: Optional[List[Dict]] = None
 _cache_time: float = 0
-CACHE_TTL = 3600
 
 
-def _safe_request(url: str, timeout: int = 15) -> Optional[requests.Response]:
-    try:
-        resp = requests.get(url, headers=HEADERS, timeout=timeout, verify=False)
-        resp.raise_for_status()
-        return resp
-    except Exception:
-        return None
-
-
-def parse_date_from_text(text: str) -> Optional[str]:
-    """Extract date from text and return as ISO date string (YYYY-MM-DD)."""
-    if not text:
-        return None
-    text = text.strip()
-
-    # Pattern: "31 March 2026" or "31st March 2026"
-    month_names = {
-        "january": "01", "february": "02", "march": "03", "april": "04",
-        "may": "05", "june": "06", "july": "07", "august": "08",
-        "september": "09", "october": "10", "november": "11", "december": "12",
+def _parse_date_from_text(text: str) -> Optional[str]:
+    patterns = [
+        r"(\d{1,2})[/-](\d{1,2})[/-](\d{4})",
+        r"(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})",
+    ]
+    months = {
+        "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+        "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
     }
-    pattern1 = r'(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})'
-    match = re.search(pattern1, text, re.IGNORECASE)
-    if match:
-        day = match.group(1).zfill(2)
-        month = month_names[match.group(2).lower()]
-        year = match.group(3)
-        return f"{year}-{month}-{day}"
-
-    # Pattern: "31/03/2026" or "03-31-2026"
-    pattern2 = r'(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})'
-    match = re.search(pattern2, text)
-    if match:
-        parts = re.split(r'[/\-]', match.group(0))
-        if len(parts) == 3:
-            # Assume DD/MM/YYYY (Indian format)
-            day, month, year = parts[0].zfill(2), parts[1].zfill(2), parts[2]
-            if int(month) > 12:
-                day, month = month, day
-            return f"{year}-{month}-{day}"
-
-    # Pattern: "2026-03-31"
-    pattern3 = r'(\d{4})-(\d{1,2})-(\d{1,2})'
-    match = re.search(pattern3, text)
-    if match:
-        return match.group(0)
-
+    for pattern in patterns:
+        match = re.search(pattern, text, re.IGNORECASE)
+        if match:
+            try:
+                groups = match.groups()
+                if len(groups) == 3 and groups[1].lower() in months:
+                    d, m, y = int(groups[0]), months[groups[1].lower()], int(groups[2])
+                    return date(y, m, d).isoformat()
+                elif len(groups) == 3:
+                    d, m, y = int(groups[0]), int(groups[1]), int(groups[2])
+                    if m > 12:
+                        d, m = m, d
+                    return date(y, m, d).isoformat()
+            except (ValueError, KeyError):
+                continue
     return None
 
 
 def _detect_scheme_level(text: str) -> str:
-    """Detect if scheme is central or state government."""
     text_lower = text.lower()
-    state_keywords = [
-        "state government", "rajya sarkar", "state scheme", "state level",
-        "municipal", "corporation", "panchayat", "district",
-    ]
-    central_keywords = [
-        "central government", "kendriya sarkar", "prime minister", "pm ",
-        "president", "ministry of", "govt of india", "government of india",
-        "national", "central scheme", "central level",
-    ]
-    for kw in central_keywords:
-        if kw in text_lower:
-            return "central"
-    for kw in state_keywords:
-        if kw in text_lower:
-            return "state"
+    state_keywords = ["state", "rajya", "pradesh", "state government", "rbi", "sbi"]
+    if any(w in text_lower for w in state_keywords):
+        return "state"
     return "central"
+
+
+def _detect_category(text: str) -> str:
+    text_lower = text.lower()
+    if any(w in text_lower for w in ["sc ", "sc/", "scheduled caste", "dalit"]):
+        return "SC"
+    elif any(w in text_lower for w in ["st ", "st/", "scheduled tribe", "tribal"]):
+        return "ST"
+    elif any(w in text_lower for w in ["obc", "other backward"]):
+        return "OBC"
+    elif any(w in text_lower for w in ["minority", "muslim", "christian", "sikh", "buddhist", "jain"]):
+        return "Minority"
+    return "General"
+
+
+def _detect_scheme_type(text: str) -> str:
+    text_lower = text.lower()
+    if any(w in text_lower for w in ["scholarship", "fellowship", "grant"]):
+        return "Scholarship"
+    elif any(w in text_lower for w in ["loan", "credit"]):
+        return "Loan"
+    elif any(w in text_lower for w in ["pension", "allowance"]):
+        return "Pension"
+    elif any(w in text_lower for w in ["insurance", "health"]):
+        return "Insurance"
+    elif any(w in text_lower for w in ["employment", "job", "rojgar"]):
+        return "Employment"
+    elif any(w in text_lower for w in ["subsidy", "financial assistance", "benefit"]):
+        return "Subsidy"
+    return "General"
+
+
+def _clean_text(text: str) -> str:
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:150] if text else ""
 
 
 def scrape_india_gov_schemes() -> List[Dict]:
@@ -94,44 +92,36 @@ def scrape_india_gov_schemes() -> List[Dict]:
         "https://www.india.gov.in/my-government/schemes",
     ]
     for url in urls:
-        resp = _safe_request(url)
+        resp = safe_request(url)
         if not resp:
             continue
         try:
             soup = BeautifulSoup(resp.text, "html.parser")
-            for item in soup.select(".views-row, .scheme-item, .scheme-card, article, .views-field"):
-                title_el = item.select_one("h2 a, h3 a, .views-field-title a, .field-content a, a")
-                if not title_el:
+            for item in soup.select("li a, .views-row a, .scheme-item a, a[href*='scheme']"):
+                text = item.get_text(strip=True)
+                if not text or len(text) < 10:
                     continue
-                title = title_el.get_text(strip=True)
-                if not title or len(title) < 5:
-                    continue
-                link = title_el.get("href", "")
+                link = item.get("href", "")
                 if link and not link.startswith("http"):
                     link = "https://www.india.gov.in" + link
-                desc_el = item.select_one(".views-field-body, .field-content, p, .description")
-                desc = desc_el.get_text(strip=True) if desc_el else ""
-                dept_el = item.select_one(".views-field-field-ministry, .ministry, .department")
-                dept = dept_el.get_text(strip=True) if dept_el else "Government of India"
-
-                full_text = title + " " + desc
-                today = date.today()
-
                 schemes.append({
-                    "title": title[:150],
-                    "title_hi": title[:150],
-                    "category": _categorize_scheme(full_text),
-                    "state": "national",
-                    "benefit": desc[:200] if desc else title,
-                    "benefit_hi": desc[:200] if desc else title,
-                    "department": dept,
-                    "department_hi": dept,
+                    "title": _clean_text(text),
+                    "title_hi": _clean_text(text),
+                    "description": f"Government scheme: {text[:100]}",
+                    "description_hi": f"सरकारी योजना: {text[:100]}",
+                    "category": _detect_category(text),
+                    "scheme_type": _detect_scheme_type(text),
+                    "scheme_level": _detect_scheme_level(text),
+                    "state": "national" if _detect_scheme_level(text) == "central" else "various",
+                    "official_link": link or "https://www.india.gov.in/schemes",
+                    "source": "india.gov.in",
+                    "start_date": str(date.today()),
+                    "last_date_to_apply": None,
                     "max_age": 65,
                     "gender": "All",
                     "income": "",
                     "education": "",
                     "employment": "",
-                    "scheme_type": _get_scheme_type(full_text),
                     "minority": "No",
                     "disability": "Any",
                     "marital_status": "Any",
@@ -140,185 +130,77 @@ def scrape_india_gov_schemes() -> List[Dict]:
                     "urban_rural": "Any",
                     "farmer_type": "Any",
                     "occupation": "Any",
-                    "description": desc[:500] if desc else title,
-                    "description_hi": desc[:500] if desc else title,
+                    "benefit": "",
+                    "benefit_hi": "",
+                    "department": "",
+                    "department_hi": "",
                     "documents": ["Aadhaar Card", "Income Certificate", "Bank Passbook"],
-                    "official_link": link,
-                    "apply_link": link,
-                    "is_active": True,
-                    "source": "india.gov.in",
-                    "start_date": str(today),
-                    "last_date_to_apply": None,
-                    "scheme_level": _detect_scheme_level(full_text),
                 })
             if schemes:
                 break
-        except Exception:
-            continue
+        except Exception as e:
+            logger.error(f"[india.gov.in] Parse error: {e}")
     return schemes[:15]
 
 
 def scrape_pib_schemes() -> List[Dict]:
     schemes = []
-    resp = _safe_request("https://pib.gov.in/allRel.aspx")
+    resp = safe_request("https://pib.gov.in/allRel.aspx")
     if not resp:
         return schemes
     try:
         soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li, .news-item, a[href]"):
-            text = item.get_text(strip=True)
-            if not text or len(text) < 20:
-                continue
-            text_lower = text.lower()
-            if any(w in text_lower for w in ["scheme", "yojana", "grant", "subsidy", "benefit", "pension", "scholarship"]):
-                link = item.get("href", "") if item.name == "a" else ""
-                if link and not link.startswith("http"):
-                    link = "https://pib.gov.in" + link
-
-                today = date.today()
-                schemes.append({
-                    "title": text[:150],
-                    "title_hi": text[:150],
-                    "category": _categorize_scheme(text),
-                    "state": "national",
-                    "benefit": text[:200],
-                    "benefit_hi": text[:200],
-                    "department": "Government of India",
-                    "department_hi": "भारत सरकार",
-                    "max_age": 65,
-                    "gender": "All",
-                    "income": "",
-                    "education": "",
-                    "employment": "",
-                    "scheme_type": _get_scheme_type(text),
-                    "minority": "No",
-                    "disability": "Any",
-                    "marital_status": "Any",
-                    "children": "Any",
-                    "family_income": "Any",
-                    "urban_rural": "Any",
-                    "farmer_type": "Any",
-                    "occupation": "Any",
-                    "description": text[:500],
-                    "description_hi": text[:500],
-                    "documents": ["Aadhaar Card", "Income Certificate"],
-                    "official_link": link or "https://pib.gov.in",
-                    "apply_link": link or "https://pib.gov.in",
-                    "is_active": True,
-                    "source": "pib.gov.in",
-                    "start_date": str(today),
-                    "last_date_to_apply": None,
-                    "scheme_level": _detect_scheme_level(text),
-                })
-        schemes = schemes[:10]
-    except Exception:
-        pass
-    return schemes
-
-
-def scrape_nrega_schemes() -> List[Dict]:
-    schemes = []
-    resp = _safe_request("https://nrega.nic.in/netnrega/home.aspx")
-    if not resp:
-        return schemes
-    try:
-        soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li, a[href]"):
+        for item in soup.select("li a, .news a, a[href]"):
             text = item.get_text(strip=True)
             if not text or len(text) < 10:
                 continue
-            text_lower = text.lower()
-            if any(w in text_lower for w in ["scheme", "yojana", "muster", "work", "job"]):
-                link = item.get("href", "") if item.name == "a" else ""
-                if link and not link.startswith("http"):
-                    link = "https://nrega.nic.in" + link
-
-                today = date.today()
-                schemes.append({
-                    "title": text[:150],
-                    "title_hi": text[:150],
-                    "category": "General",
-                    "state": "national",
-                    "benefit": text[:200],
-                    "benefit_hi": text[:200],
-                    "department": "Ministry of Rural Development",
-                    "department_hi": "ग्राम विकास मंत्रालय",
-                    "max_age": 65,
-                    "gender": "All",
-                    "income": "",
-                    "education": "",
-                    "employment": "Unemployed",
-                    "scheme_type": "Employment",
-                    "minority": "No",
-                    "disability": "Any",
-                    "marital_status": "Any",
-                    "children": "Any",
-                    "family_income": "Any",
-                    "urban_rural": "Rural",
-                    "farmer_type": "Any",
-                    "occupation": "Any",
-                    "description": text[:500],
-                    "description_hi": text[:500],
-                    "documents": ["Aadhaar Card", "Job Card"],
-                    "official_link": link or "https://nrega.nic.in",
-                    "apply_link": link or "https://nrega.nic.in",
-                    "is_active": True,
-                    "source": "nrega.nic.in",
-                    "start_date": str(today),
-                    "last_date_to_apply": None,
-                    "scheme_level": "central",
-                })
-        schemes = schemes[:8]
-    except Exception:
-        pass
-    return schemes
+            link = item.get("href", "")
+            if link and not link.startswith("http"):
+                link = "https://pib.gov.in" + link
+            schemes.append({
+                "title": _clean_text(text),
+                "title_hi": _clean_text(text),
+                "description": f"PIB press release: {text[:100]}",
+                "description_hi": f"PIB प्रेस विज्ञप्ति: {text[:100]}",
+                "category": _detect_category(text),
+                "scheme_type": _detect_scheme_type(text),
+                "scheme_level": _detect_scheme_level(text),
+                "state": "national",
+                "official_link": link or "https://pib.gov.in",
+                "source": "pib.gov.in",
+                "start_date": str(date.today()),
+                "last_date_to_apply": None,
+                "max_age": 65,
+                "gender": "All",
+                "income": "",
+                "education": "",
+                "employment": "",
+                "minority": "No",
+                "disability": "Any",
+                "marital_status": "Any",
+                "children": "Any",
+                "family_income": "Any",
+                "urban_rural": "Any",
+                "farmer_type": "Any",
+                "occupation": "Any",
+                "benefit": "",
+                "benefit_hi": "",
+                "department": "Press Information Bureau",
+                "department_hi": "सूचना एवं प्रसारण मंत्रालय",
+                "documents": ["Aadhaar Card", "Income Certificate"],
+            })
+        return schemes[:10]
+    except Exception as e:
+        logger.error(f"[PIB] Parse error: {e}")
+        return schemes
 
 
-def _categorize_scheme(text: str) -> str:
-    text_lower = text.lower()
-    if any(w in text_lower for w in ["obc", "other backward"]):
-        return "OBC"
-    if any(w in text_lower for w in ["sc ", "scheduled caste", "dalit"]):
-        return "SC"
-    if any(w in text_lower for w in ["st ", "scheduled tribe", "tribal", "aadivasi"]):
-        return "ST"
-    if any(w in text_lower for w in ["minority", "muslim", "sikh", "christian", "jain", "buddhist", "parsi"]):
-        return "Minority"
-    return "General"
-
-
-def _get_scheme_type(text: str) -> str:
-    text_lower = text.lower()
-    if any(w in text_lower for w in ["scholarship", "fellowship", "education", "school", "college", "university"]):
-        return "Scholarship"
-    if any(w in text_lower for w in ["loan", "credit", "mudra"]):
-        return "Loan"
-    if any(w in text_lower for w in ["pension", "old age", "senior citizen"]):
-        return "Pension"
-    if any(w in text_lower for w in ["insurance", "bima", "health"]):
-        return "Insurance"
-    if any(w in text_lower for w in ["employment", "job", "rojgar", "skill"]):
-        return "Employment"
-    if any(w in text_lower for w in ["housing", "awas", "house", "flat"]):
-        return "Housing"
-    if any(w in text_lower for w in ["farmer", "kisan", "agriculture", "crop"]):
-        return "Agriculture"
-    if any(w in text_lower for w in ["women", "woman", "mahila", "girl", "beti"]):
-        return "Women"
-    if any(w in text_lower for w in ["disabled", "divyang", "viklang"]):
-        return "Disability"
-    return "General"
-
-
-def _dedup_schemes(schemes: List[Dict]) -> List[Dict]:
-    seen = set()
-    unique = []
-    for s in schemes:
-        key = s["title"][:50].lower().strip()
-        if key not in seen:
-            seen.add(key)
-            unique.append(s)
-    return unique
+def scrape_nrega_schemes() -> List[Dict]:
+    try:
+        return fetch_nrega_schemes(max_items=10)
+    except Exception as e:
+        logger.error(f"[NREGA API] Error: {e}")
+        return []
 
 
 def scrape_schemes(force: bool = False) -> List[Dict]:
@@ -327,24 +209,80 @@ def scrape_schemes(force: bool = False) -> List[Dict]:
     if not force and _schemes_cache and (time.time() - _cache_time) < CACHE_TTL:
         return _schemes_cache
 
-    all_schemes = []
-    scrapers = [
-        scrape_india_gov_schemes,
-        scrape_pib_schemes,
-        scrape_nrega_schemes,
+    tasks = [
+        ("india.gov.in", scrape_india_gov_schemes),
+        ("pib.gov.in", scrape_pib_schemes),
+        ("nrega.nic.in", scrape_nrega_schemes),
     ]
 
-    for scraper_fn in scrapers:
-        try:
-            results = scraper_fn()
-            all_schemes.extend(results)
-        except Exception:
-            pass
+    results = run_parallel(tasks)
+    all_schemes = []
+    seen_titles = set()
+    for source, items in results.items():
+        for scheme in items:
+            title_key = scheme["title"].lower()[:60]
+            if title_key not in seen_titles:
+                seen_titles.add(title_key)
+                all_schemes.append(scheme)
 
-    all_schemes = _dedup_schemes(all_schemes)
+    if not all_schemes:
+        all_schemes = _get_fallback_schemes()
+        logger.warning("All scheme scrapers failed, using fallback data")
+    else:
+        logger.info(f"Total scraped: {len(all_schemes)} schemes from {len(results)} sources")
 
-    if all_schemes:
-        _schemes_cache = all_schemes
-        _cache_time = time.time()
+    _schemes_cache = all_schemes
+    _cache_time = time.time()
 
     return all_schemes
+
+
+def _get_fallback_schemes() -> List[Dict]:
+    today = str(date.today())
+    return [
+        {
+            "title": "PM-KISAN Samman Nidhi", "title_hi": "पीएम-किसान सम्मान निधि",
+            "description": "Direct income support of Rs.6,000 per year to farmer families.",
+            "description_hi": "किसान परिवारों को प्रति वर्ष 6,000 रुपये की प्रत्यक्ष आय सहायता।",
+            "category": "General", "scheme_type": "Subsidy", "scheme_level": "central",
+            "state": "national", "official_link": "https://pmkisan.gov.in",
+            "source": "fallback", "start_date": today, "last_date_to_apply": None,
+            "max_age": 65, "gender": "All", "income": "", "education": "",
+            "employment": "Farmer", "minority": "No", "disability": "Any",
+            "marital_status": "Any", "children": "Any", "family_income": "Any",
+            "urban_rural": "Any", "farmer_type": "Small/Marginal", "occupation": "Farmer",
+            "benefit": "Rs.6,000/year in 3 installments", "benefit_hi": "3 किश्तों में प्रति वर्ष 6,000 रुपये",
+            "department": "Department of Agriculture", "department_hi": "कृषि विभाग",
+            "documents": ["Aadhaar Card", "Bank Passbook", "Land Records"],
+        },
+        {
+            "title": "Pradhan Mantri Awas Yojana", "title_hi": "प्रधानमंत्री आवास योजना",
+            "description": "Housing for All - financial assistance for pucca house construction.",
+            "description_hi": "सबके लिए आवास - पक्का मकान निर्माण के लिए वित्तीय सहायता।",
+            "category": "General", "scheme_type": "Subsidy", "scheme_level": "central",
+            "state": "national", "official_link": "https://pmaymis.gov.in",
+            "source": "fallback", "start_date": today, "last_date_to_apply": None,
+            "max_age": 65, "gender": "All", "income": "BPL", "education": "",
+            "employment": "", "minority": "No", "disability": "Any",
+            "marital_status": "Any", "children": "Any", "family_income": "Below Poverty Line",
+            "urban_rural": "Both", "farmer_type": "Any", "occupation": "Any",
+            "benefit": "Up to Rs.2.67 lakh subsidy", "benefit_hi": "अधिकतम 2.67 लाख रुपये सब्सिडी",
+            "department": "Ministry of Housing", "department_hi": "आवास और शहरी मामले मंत्रालय",
+            "documents": ["Aadhaar Card", "Income Certificate", "BPL Certificate"],
+        },
+        {
+            "title": "National Scholarship Portal", "title_hi": "राष्ट्रीय छात्रवृत्ति पोर्टल",
+            "description": "Centralized platform for scholarship applications for students.",
+            "description_hi": "छात्रों के लिए छात्रवृत्ति आवेदन का केंद्रीकृत मंच।",
+            "category": "General", "scheme_type": "Scholarship", "scheme_level": "central",
+            "state": "national", "official_link": "https://scholarships.gov.in",
+            "source": "fallback", "start_date": today, "last_date_to_apply": None,
+            "max_age": 30, "gender": "All", "income": "", "education": "Any",
+            "employment": "Student", "minority": "No", "disability": "Any",
+            "marital_status": "Any", "children": "Any", "family_income": "Any",
+            "urban_rural": "Any", "farmer_type": "Any", "occupation": "Student",
+            "benefit": "Up to Rs.2 lakh per year", "benefit_hi": "प्रति वर्ष अधिकतम 2 लाख रुपये",
+            "department": "Ministry of Education", "department_hi": "शिक्षा मंत्रालय",
+            "documents": ["Aadhaar Card", "Income Certificate", "Mark Sheet", "Bank Passbook"],
+        },
+    ]

@@ -87,82 +87,71 @@ def update_event_statuses():
 
 
 def scrape_and_update_events():
-    """Scrape new events and upsert into database."""
+    """Scrape new events and upsert into database using batch operations."""
     try:
         scraped = scrape_all_calendar_events()
+        if not scraped:
+            return {"added": 0, "updated": 0, "total_scraped": 0}
+
+        existing_titles = set()
+        try:
+            existing = (
+                supabase.table("calendar_events")
+                .select("title, start_date")
+                .execute()
+            )
+            if existing.data:
+                existing_titles = {
+                    (e["title"], e.get("start_date")) for e in existing.data
+                }
+        except Exception as e:
+            logger.warning(f"Could not fetch existing events: {e}")
+
         added = 0
         updated = 0
 
+        batch_insert = []
+        batch_update = []
+
         for e in scraped:
+            key = (e["title"], e.get("start_date"))
+            row = {
+                "title": e["title"],
+                "title_hi": e.get("title_hi", ""),
+                "description": e.get("description", ""),
+                "description_hi": e.get("description_hi", ""),
+                "event_type": e["event_type"],
+                "category": e.get("category", "General"),
+                "start_date": e["start_date"],
+                "end_date": e.get("end_date"),
+                "status": e.get("status", "upcoming"),
+                "source": e.get("source", ""),
+                "official_link": e.get("official_link", ""),
+                "is_active": True,
+            }
+
+            if key in existing_titles:
+                batch_update.append(row)
+            else:
+                batch_insert.append(row)
+
+        for row in batch_insert:
             try:
-                existing = (
-                    supabase.table("calendar_events")
-                    .select("id")
-                    .eq("title", e["title"])
-                    .eq("start_date", e["start_date"])
-                    .execute()
-                )
-                if existing.data:
-                    supabase.table("calendar_events").update({
-                        "description": e.get("description", ""),
-                        "description_hi": e.get("description_hi", ""),
-                        "end_date": e.get("end_date"),
-                        "last_date": e.get("last_date"),
-                        "status": e.get("status", "upcoming"),
-                        "department": e.get("department", ""),
-                        "department_hi": e.get("department_hi", ""),
-                        "organization": e.get("organization", ""),
-                        "source": e.get("source", ""),
-                        "source_url": e.get("source_url", ""),
-                        "official_link": e.get("official_link", ""),
-                        "apply_link": e.get("apply_link", ""),
-                        "result_link": e.get("result_link", ""),
-                        "eligibility": e.get("eligibility", ""),
-                        "eligibility_hi": e.get("eligibility_hi", ""),
-                        "venue": e.get("venue", ""),
-                        "venue_hi": e.get("venue_hi", ""),
-                        "source_updated_at": "now()",
-                    }).eq("id", existing.data[0]["id"]).execute()
-                    updated += 1
-                else:
-                    supabase.table("calendar_events").insert({
-                        "title": e["title"],
-                        "title_hi": e.get("title_hi", ""),
-                        "description": e.get("description", ""),
-                        "description_hi": e.get("description_hi", ""),
-                        "event_type": e["event_type"],
-                        "category": e.get("category", "General"),
-                        "sub_type": e.get("sub_type", ""),
-                        "sub_type_hi": e.get("sub_type_hi", ""),
-                        "start_date": e["start_date"],
-                        "end_date": e.get("end_date"),
-                        "last_date": e.get("last_date"),
-                        "event_time": e.get("event_time", ""),
-                        "status": e.get("status", "upcoming"),
-                        "department": e.get("department", ""),
-                        "department_hi": e.get("department_hi", ""),
-                        "organization": e.get("organization", ""),
-                        "source": e.get("source", ""),
-                        "source_url": e.get("source_url", ""),
-                        "eligibility": e.get("eligibility", ""),
-                        "eligibility_hi": e.get("eligibility_hi", ""),
-                        "documents": e.get("documents", []),
-                        "official_link": e.get("official_link", ""),
-                        "apply_link": e.get("apply_link", ""),
-                        "result_link": e.get("result_link", ""),
-                        "notification_link": e.get("notification_link", ""),
-                        "venue": e.get("venue", ""),
-                        "venue_hi": e.get("venue_hi", ""),
-                        "latitude": e.get("latitude"),
-                        "longitude": e.get("longitude"),
-                        "state": e.get("state", "national"),
-                        "district": e.get("district", ""),
-                        "target_audience": e.get("target_audience", ["all"]),
-                        "is_active": True,
-                        "is_featured": e.get("is_featured", False),
-                        "priority": e.get("priority", 0),
-                    }).execute()
-                    added += 1
+                supabase.table("calendar_events").insert(row).execute()
+                added += 1
+            except Exception:
+                continue
+
+        for row in batch_update:
+            try:
+                supabase.table("calendar_events").update({
+                    "description": row["description"],
+                    "description_hi": row["description_hi"],
+                    "status": row["status"],
+                    "source": row["source"],
+                    "official_link": row["official_link"],
+                }).eq("title", row["title"]).eq("start_date", row["start_date"]).execute()
+                updated += 1
             except Exception:
                 continue
 
@@ -193,22 +182,33 @@ def notify_upcoming_events():
         if not users.data:
             return 0
 
-        notifications_sent = 0
+        notifications = []
         for event in tomorrow_events.data:
             for user in users.data:
-                try:
-                    supabase.table("notifications").insert({
-                        "user_id": user["id"],
-                        "title": f"Tomorrow: {event['title'][:80]}",
-                        "message": f"A {event.get('category', 'government')} event is happening tomorrow. Don't miss it!",
-                        "type": "calendar_event",
-                    }).execute()
-                    notifications_sent += 1
-                except Exception:
-                    continue
+                notifications.append({
+                    "user_id": user["id"],
+                    "title": f"Tomorrow: {event['title'][:80]}",
+                    "message": f"A {event.get('category', 'government')} event is happening tomorrow. Don't miss it!",
+                    "type": "calendar_event",
+                })
 
-        logger.info(f"Sent {notifications_sent} upcoming event notifications")
-        return notifications_sent
+        sent = 0
+        batch_size = 50
+        for i in range(0, len(notifications), batch_size):
+            batch = notifications[i:i + batch_size]
+            try:
+                supabase.table("notifications").insert(batch).execute()
+                sent += len(batch)
+            except Exception:
+                for n in batch:
+                    try:
+                        supabase.table("notifications").insert(n).execute()
+                        sent += 1
+                    except Exception:
+                        continue
+
+        logger.info(f"Sent {sent} upcoming event notifications")
+        return sent
     except Exception as e:
         logger.error(f"Error sending event notifications: {e}")
         return 0

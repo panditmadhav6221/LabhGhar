@@ -392,3 +392,52 @@ class CalendarBookmarkResponse(BaseModel):
     class Config:
         from_attributes = True
 
+
+# ---- Certificate Schemas ----
+class CertificateResponse(BaseModel):
+    id: str
+    name: str
+    name_hi: Optional[str] = ""
+    category: str
+    description: str
+    description_hi: Optional[str] = ""
+    short_description: Optional[str] = ""
+    short_description_hi: Optional[str] = ""
+    issuing_authority: Optional[str] = ""
+    issuing_authority_hi: Optional[str] = ""
+    purpose: Optional[str] = ""
+    purpose_hi: Optional[str] = ""
+    benefits: List[str] = []
+    benefits_hi: List[str] = []
+    eligibility: Optional[str] = ""
+    eligibility_hi: Optional[str] = ""
+    required_documents: List[str] = []
+    required_documents_hi: List[str] = []
+    how_to_apply: List[dict] = []
+    application_fee: Optional[str] = "Free"
+    application_fee_amount: Optional[float] = None
+    processing_time: Optional[str] = ""
+    processing_time_hi: Optional[str] = ""
+    validity: Optional[str] = "Never expires"
+    validity_hi: Optional[str] = "कभी समाप्त नहीं होता"
+    official_website: Optional[str] = ""
+    faqs: List[dict] = []
+    contact_department: Optional[str] = ""
+    contact_department_hi: Optional[str] = ""
+    contact_helpline: Optional[str] = ""
+    contact_email: Optional[str] = ""
+    contact_address: Optional[str] = ""
+    contact_address_hi: Optional[str] = ""
+    related_schemes: List[dict] = []
+    status: str = "active"
+    is_bookmarked: bool = False
+    created_at: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class CertificateBookmarkCreate(BaseModel):
+    user_id: str
+    certificate_id: str
+

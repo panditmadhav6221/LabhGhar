@@ -191,19 +191,11 @@ export default function HomeScreen({ navigation }) {
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.quickMenuItem, { borderBottomColor: colors.border }]}
-              onPress={() => { setQuickMenuVisible(false); navigation.navigate("CertificateGuide"); }}
+              onPress={() => { setQuickMenuVisible(false); navigation.navigate("CertificateList"); }}
               delayPressIn={0}
             >
               <Ionicons name="document-lock-outline" size={18} color="#3F51B5" />
               <Text style={[styles.quickMenuText, { color: colors.text }]}>{lang === "hi" ? "प्रमाणपत्र" : "Certificates"}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.quickMenuItem, { borderBottomColor: colors.border }]}
-              onPress={() => { setQuickMenuVisible(false); navigation.navigate("Calendar"); }}
-              delayPressIn={0}
-            >
-              <Ionicons name="calendar-outline" size={18} color="#E91E63" />
-              <Text style={[styles.quickMenuText, { color: colors.text }]}>{lang === "hi" ? "कैलेंडर" : "Calendar"}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.quickMenuItem, { borderBottomColor: colors.border }]}
@@ -237,30 +229,14 @@ export default function HomeScreen({ navigation }) {
           activeOpacity={1}
           onPress={() => setMenuVisible(false)}
         >
-          <View style={[styles.menuDropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            {user && (
-              <MenuItem
-                icon="create-outline"
-                label={lang === "hi" ? "Profile Edit" : "Edit Profile"}
-                colors={colors}
-                onPress={() => {
-                  setMenuVisible(false);
-                  navigation.navigate("Profile", { openEdit: true });
-                }}
-              />
-            )}
-            <MenuItem
-              icon="notifications-outline"
-              label={lang === "hi" ? "Notifications" : "Notifications"}
-              colors={colors}
-              onPress={() => {
-                setMenuVisible(false);
-                navigation.navigate("Notifications");
-              }}
-            />
+          <ScrollView
+            style={[styles.menuDropdown, { backgroundColor: colors.card, borderColor: colors.border }]}
+            contentContainerStyle={styles.menuDropdownContent}
+            showsVerticalScrollIndicator={false}
+          >
             <MenuItem
               icon="settings-outline"
-              label={lang === "hi" ? "Settings" : "Settings"}
+              label={lang === "hi" ? "सेटिंग्स" : "Settings"}
               colors={colors}
               onPress={() => {
                 setMenuVisible(false);
@@ -269,8 +245,8 @@ export default function HomeScreen({ navigation }) {
             />
             <MenuItem
               icon="globe-outline"
-              label={lang === "hi" ? "Bhasha" : "Language"}
-              value={lang === "hi" ? "Hindi" : "English"}
+              label={lang === "hi" ? "भाषा" : "Language"}
+              value={lang === "hi" ? "हिन्दी" : "English"}
               colors={colors}
               onPress={() => {
                 toggleLanguage();
@@ -287,23 +263,8 @@ export default function HomeScreen({ navigation }) {
               }}
             />
             <MenuItem
-              icon="share-social-outline"
-              label={lang === "hi" ? "App Share" : "Share App"}
-              colors={colors}
-              onPress={handleShare}
-            />
-            <MenuItem
-              icon="star-outline"
-              label={lang === "hi" ? "App ko Rate karein" : "Rate App"}
-              colors={colors}
-              onPress={() => {
-                setMenuVisible(false);
-                Linking.openURL("https://play.google.com/store");
-              }}
-            />
-            <MenuItem
               icon="help-circle-outline"
-              label={lang === "hi" ? "Madad aur Support" : "Help & Support"}
+              label={lang === "hi" ? "सहायता और सपोर्ट" : "Help & Support"}
               colors={colors}
               onPress={() => {
                 setMenuVisible(false);
@@ -311,16 +272,7 @@ export default function HomeScreen({ navigation }) {
               }}
             />
             <MenuItem
-              icon="star"
-              label={lang === "hi" ? "रेफर और कमाएं" : "Refer & Earn"}
-              colors={colors}
-              onPress={() => {
-                setMenuVisible(false);
-                navigation.navigate("Referral");
-              }}
-            />
-            <MenuItem
-              icon="chatbubble"
+              icon="chatbubble-outline"
               label={lang === "hi" ? "फीडबैक" : "Feedback"}
               colors={colors}
               onPress={() => {
@@ -329,12 +281,27 @@ export default function HomeScreen({ navigation }) {
               }}
             />
             <MenuItem
-              icon="calendar"
-              label={lang === "hi" ? "कैलेंडर" : "Calendar"}
+              icon="document-outline"
+              label={lang === "hi" ? "नियम और शर्तें" : "Terms & Conditions"}
               colors={colors}
               onPress={() => {
                 setMenuVisible(false);
-                navigation.navigate("Calendar");
+                navigation.navigate("TermsConditions");
+              }}
+            />
+            <MenuItem
+              icon="share-social-outline"
+              label={lang === "hi" ? "ऐप शेयर करें" : "Share App"}
+              colors={colors}
+              onPress={handleShare}
+            />
+            <MenuItem
+              icon="star-outline"
+              label={lang === "hi" ? "ऐप रेट करें" : "Rate App"}
+              colors={colors}
+              onPress={() => {
+                setMenuVisible(false);
+                Linking.openURL("https://play.google.com/store");
               }}
             />
             {user && (
@@ -346,7 +313,7 @@ export default function HomeScreen({ navigation }) {
                 onPress={handleLogout}
               />
             )}
-          </View>
+          </ScrollView>
         </TouchableOpacity>
       </Modal>
 
@@ -534,7 +501,7 @@ export default function HomeScreen({ navigation }) {
           <TouchableOpacity
             style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             activeOpacity={0.7}
-            onPress={() => navigation.navigate("CertificateGuide")}
+            onPress={() => navigation.navigate("CertificateList")}
           >
             <View style={[styles.featureIconWrap, { backgroundColor: "#4CAF5015" }]}>
               <Ionicons name="document-lock" size={24} color="#4CAF50" />
@@ -762,7 +729,8 @@ const styles = StyleSheet.create({
 
   // Menu
   menuOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-start", alignItems: "flex-end", paddingTop: 100, paddingRight: 16 },
-  menuDropdown: { width: 260, borderRadius: 12, overflow: "hidden", elevation: 12, borderWidth: 1 },
+  menuDropdown: { width: 260, borderRadius: 12, elevation: 12, borderWidth: 1, maxHeight: 480 },
+  menuDropdownContent: { paddingVertical: 4 },
   quickMenuDropdown: {
     position: "absolute",
     top: 100,
@@ -770,13 +738,12 @@ const styles = StyleSheet.create({
     width: 220,
     maxHeight: 340,
     borderRadius: 12,
-    overflow: "hidden",
     elevation: 12,
     borderWidth: 1,
     zIndex: 100,
   },
   quickMenuScroll: {
-    flexGrow: 0,
+    flex: 1,
   },
   quickMenuItem: {
     flexDirection: "row",

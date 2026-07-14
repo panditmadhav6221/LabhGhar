@@ -715,3 +715,14 @@ export async function getCertificateDetail(certId) {
 export async function searchCertificates(query) {
   return request(`/certificates/search/${encodeURIComponent(query)}`);
 }
+
+export async function toggleCertificateBookmark(certificateId, token) {
+  return request("/certificates/bookmarks", {
+    method: "POST",
+    body: JSON.stringify({ user_id: token, certificate_id: certificateId }),
+  });
+}
+
+export async function getCertificateBookmarks(token) {
+  return request(`/certificates/user/bookmarks?user_id=${token}`);
+}

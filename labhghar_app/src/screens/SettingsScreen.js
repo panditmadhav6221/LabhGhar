@@ -105,7 +105,11 @@ export default function SettingsScreen({ navigation }) {
         <View style={{ width: 40 }} />
       </LinearGradient>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <SectionHeader label={lang === "hi" ? "दिखावट" : "APPEARANCE"} />
         <View style={[styles.sectionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <SettingRow
@@ -250,6 +254,13 @@ export default function SettingsScreen({ navigation }) {
             right={<Ionicons name="chevron-forward" size={20} color={colors.textMuted} />}
           />
           <SettingRow
+            icon="document-text"
+            iconBg="#4CAF50"
+            label={lang === "hi" ? "प्रमाणपत्र" : "Certificates"}
+            onPress={() => navigation.navigate("CertificateList")}
+            right={<Ionicons name="chevron-forward" size={20} color={colors.textMuted} />}
+          />
+          <SettingRow
             icon="download"
             iconBg="#607D8B"
             label={lang === "hi" ? "डाउनलोड सेंटर" : "Download Center"}
@@ -345,7 +356,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   headerTitle: { fontSize: 18, fontWeight: "bold", color: "#FFF" },
-  scrollContent: { paddingBottom: 40 },
+  scrollArea: { flex: 1 },
+  scrollContent: { paddingBottom: 60 },
   sectionHeader: {
     paddingHorizontal: 20,
     paddingVertical: 10,

@@ -1,34 +1,60 @@
-import requests
-from bs4 import BeautifulSoup
-from datetime import datetime, timedelta
-import re
+import logging
 import time
-import json
+from datetime import datetime
 from typing import List, Dict, Optional
 
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
-    "Accept-Language": "en-US,en;q=0.9,hi;q=0.8",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-}
+from bs4 import BeautifulSoup
+from scrapers.utils import safe_request, run_parallel, dedup_updates
+from scrapers.rss_parser import parse_pib_rss, parse_upsc_rss
+
+logger = logging.getLogger("labhghar.scraper.updates")
 
 CACHE_TTL = 1800
 _updates_cache: Optional[List[Dict]] = None
 _cache_time: float = 0
 
 
-def _safe_request(url: str, timeout: int = 15) -> Optional[requests.Response]:
-    try:
-        resp = requests.get(url, headers=HEADERS, timeout=timeout, verify=False)
-        resp.raise_for_status()
-        return resp
-    except Exception:
+def _classify_update(text: str) -> Optional[tuple]:
+    text_lower = text.lower()
+    if any(w in text_lower for w in ["result", "final result", "marksheet", "merit list", "score card"]):
+        return ("result", "trophy", "#138808")
+    elif any(w in text_lower for w in ["admit card", "e-admit", "admit", "call letter"]):
+        return ("admit", "document-text", "#000080")
+    elif any(w in text_lower for w in ["answer key", "answer sheet", "response sheet", "omr", "marking scheme"]):
+        return ("answer", "document", "#FF9933")
+    elif any(w in text_lower for w in ["cut off", "cut-off", "cutoff", "qualifying marks"]):
+        return ("cutOff", "stats-chart", "#000080")
+    elif any(w in text_lower for w in ["exam date", "exam schedule", "exam paper", "question paper", "exam", "notification", "recruitment", "registration", "date sheet"]):
+        return ("exam", "school", "#9C27B0")
+    elif any(w in text_lower for w in ["interview", "personality test", "document verification", "counseling"]):
+        return ("interview", "people", "#E91E63")
+    return None
+
+
+def _make_update(text: str, link: str, source: str, base_url: str) -> Dict:
+    if link and not link.startswith("http"):
+        link = base_url.rstrip("/") + "/" + link.lstrip("/")
+    classified = _classify_update(text)
+    if not classified:
         return None
+    update_type, icon, color = classified
+    return {
+        "type": update_type,
+        "title_hi": text[:120],
+        "title_en": text[:120],
+        "desc_hi": f"{source} ne {text[:80]} jaari kiya hai.",
+        "desc_en": f"{source} has released: {text[:80]}",
+        "link": link or base_url,
+        "source": source,
+        "icon": icon,
+        "color": color,
+        "date": datetime.now().strftime("%Y-%m-%d"),
+    }
 
 
 def scrape_ssc_updates() -> List[Dict]:
     updates = []
-    resp = _safe_request("https://ssc.nic.in")
+    resp = safe_request("https://ssc.nic.in")
     if not resp:
         return updates
     try:
@@ -37,61 +63,21 @@ def scrape_ssc_updates() -> List[Dict]:
             text = item.get_text(strip=True)
             if not text or len(text) < 15:
                 continue
-            text_lower = text.lower()
-            update_type = None
-            icon = "document"
-            color = "#000080"
-            if any(w in text_lower for w in ["result", "final result", "marksheet", "merit list"]):
-                update_type = "result"
-                icon = "trophy"
-                color = "#138808"
-            elif any(w in text_lower for w in ["admit card", "e-admit", "admit"]):
-                update_type = "admit"
-                icon = "document-text"
-                color = "#000080"
-            elif any(w in text_lower for w in ["answer key", "answer sheet", "response sheet", "omr"]):
-                update_type = "answer"
-                icon = "document"
-                color = "#FF9933"
-            elif any(w in text_lower for w in ["cut off", "cut-off", "cutoff", "qualifying marks"]):
-                update_type = "cutOff"
-                icon = "stats-chart"
-                color = "#000080"
-            elif any(w in text_lower for w in ["exam date", "exam schedule", "exam paper", "question paper"]):
-                update_type = "exam"
-                icon = "school"
-                color = "#9C27B0"
-            elif any(w in text_lower for w in ["interview", "personality test", "document verification"]):
-                update_type = "interview"
-                icon = "people"
-                color = "#E91E63"
-            if update_type:
-                link = item.get("href", "") if item.name == "a" else ""
-                if link and not link.startswith("http"):
-                    link = "https://ssc.nic.in" + link
-                updates.append({
-                    "type": update_type,
-                    "title_hi": text[:120],
-                    "title_en": text[:120],
-                    "desc_hi": f"SSC ne {text[:80]} jaari kiya hai.",
-                    "desc_en": f"SSC has released: {text[:80]}",
-                    "link": link or "https://ssc.nic.in",
-                    "source": "SSC",
-                    "icon": icon,
-                    "color": color,
-                    "date": datetime.now().strftime("%Y-%m-%d"),
-                })
-        updates = updates[:10]
-    except Exception:
-        pass
-    return updates
+            link = item.get("href", "") if item.name == "a" else ""
+            update = _make_update(text, link, "SSC", "https://ssc.nic.in")
+            if update:
+                updates.append(update)
+        return updates[:10]
+    except Exception as e:
+        logger.error(f"[SSC] Parse error: {e}")
+        return updates
 
 
 def scrape_upsc_updates() -> List[Dict]:
     updates = []
-    resp = _safe_request("https://upsc.gov.in/latest-updates")
+    resp = safe_request("https://upsc.gov.in/latest-updates")
     if not resp:
-        resp = _safe_request("https://upsc.gov.in")
+        resp = safe_request("https://upsc.gov.in")
     if not resp:
         return updates
     try:
@@ -100,61 +86,21 @@ def scrape_upsc_updates() -> List[Dict]:
             text = item.get_text(strip=True)
             if not text or len(text) < 15:
                 continue
-            text_lower = text.lower()
-            update_type = None
-            icon = "document"
-            color = "#000080"
-            if any(w in text_lower for w in ["result", "final result", "recommendation"]):
-                update_type = "result"
-                icon = "trophy"
-                color = "#138808"
-            elif any(w in text_lower for w in ["admit card", "e-admit"]):
-                update_type = "admit"
-                icon = "document-text"
-                color = "#000080"
-            elif any(w in text_lower for w in ["answer key", "answer", "response"]):
-                update_type = "answer"
-                icon = "document"
-                color = "#FF9933"
-            elif any(w in text_lower for w in ["cut off", "cut-off", "cutoff"]):
-                update_type = "cutOff"
-                icon = "stats-chart"
-                color = "#000080"
-            elif any(w in text_lower for w in ["exam", "notification", "recruitment"]):
-                update_type = "exam"
-                icon = "school"
-                color = "#9C27B0"
-            elif any(w in text_lower for w in ["interview", "personality test"]):
-                update_type = "interview"
-                icon = "people"
-                color = "#E91E63"
-            if update_type:
-                link = item.get("href", "")
-                if link and not link.startswith("http"):
-                    link = "https://upsc.gov.in" + link
-                updates.append({
-                    "type": update_type,
-                    "title_hi": text[:120],
-                    "title_en": text[:120],
-                    "desc_hi": f"UPSC ne {text[:80]} jaari kiya hai.",
-                    "desc_en": f"UPSC has released: {text[:80]}",
-                    "link": link or "https://upsc.gov.in",
-                    "source": "UPSC",
-                    "icon": icon,
-                    "color": color,
-                    "date": datetime.now().strftime("%Y-%m-%d"),
-                })
-        updates = updates[:10]
-    except Exception:
-        pass
-    return updates
+            link = item.get("href", "")
+            update = _make_update(text, link, "UPSC", "https://upsc.gov.in")
+            if update:
+                updates.append(update)
+        return updates[:10]
+    except Exception as e:
+        logger.error(f"[UPSC] Parse error: {e}")
+        return updates
 
 
 def scrape_rrb_updates() -> List[Dict]:
     updates = []
-    resp = _safe_request("https://indianrailways.gov.in/railwayboard/view_section.jsp?lang=0&id=0,1,304,366,554,1740")
+    resp = safe_request("https://indianrailways.gov.in/railwayboard/view_section.jsp?lang=0&id=0,1,304,366,554,1740")
     if not resp:
-        resp = _safe_request("https://indianrailways.gov.in")
+        resp = safe_request("https://indianrailways.gov.in")
     if not resp:
         return updates
     try:
@@ -163,59 +109,19 @@ def scrape_rrb_updates() -> List[Dict]:
             text = item.get_text(strip=True)
             if not text or len(text) < 15:
                 continue
-            text_lower = text.lower()
-            update_type = None
-            icon = "document"
-            color = "#000080"
-            if any(w in text_lower for w in ["result", "merit", "selected"]):
-                update_type = "result"
-                icon = "trophy"
-                color = "#138808"
-            elif any(w in text_lower for w in ["admit card", "e-call"]):
-                update_type = "admit"
-                icon = "document-text"
-                color = "#000080"
-            elif any(w in text_lower for w in ["answer key", "answer"]):
-                update_type = "answer"
-                icon = "document"
-                color = "#FF9933"
-            elif any(w in text_lower for w in ["cut off", "cutoff"]):
-                update_type = "cutOff"
-                icon = "stats-chart"
-                color = "#000080"
-            elif any(w in text_lower for w in ["exam", "cbt", "notification"]):
-                update_type = "exam"
-                icon = "school"
-                color = "#9C27B0"
-            elif any(w in text_lower for w in ["interview", "dv", "document verification"]):
-                update_type = "interview"
-                icon = "people"
-                color = "#E91E63"
-            if update_type:
-                link = item.get("href", "") if item.name == "a" else ""
-                if link and not link.startswith("http"):
-                    link = "https://indianrailways.gov.in" + link
-                updates.append({
-                    "type": update_type,
-                    "title_hi": text[:120],
-                    "title_en": text[:120],
-                    "desc_hi": f"RRB ne {text[:80]} jaari kiya hai.",
-                    "desc_en": f"RRB has released: {text[:80]}",
-                    "link": link or "https://indianrailways.gov.in",
-                    "source": "RRB",
-                    "icon": icon,
-                    "color": color,
-                    "date": datetime.now().strftime("%Y-%m-%d"),
-                })
-        updates = updates[:10]
-    except Exception:
-        pass
-    return updates
+            link = item.get("href", "") if item.name == "a" else ""
+            update = _make_update(text, link, "RRB", "https://indianrailways.gov.in")
+            if update:
+                updates.append(update)
+        return updates[:10]
+    except Exception as e:
+        logger.error(f"[RRB] Parse error: {e}")
+        return updates
 
 
 def scrape_ibps_updates() -> List[Dict]:
     updates = []
-    resp = _safe_request("https://ibps.in")
+    resp = safe_request("https://ibps.in")
     if not resp:
         return updates
     try:
@@ -224,59 +130,19 @@ def scrape_ibps_updates() -> List[Dict]:
             text = item.get_text(strip=True)
             if not text or len(text) < 15:
                 continue
-            text_lower = text.lower()
-            update_type = None
-            icon = "document"
-            color = "#000080"
-            if any(w in text_lower for w in ["result", "score", "merit"]):
-                update_type = "result"
-                icon = "trophy"
-                color = "#138808"
-            elif any(w in text_lower for w in ["admit card", "call letter"]):
-                update_type = "admit"
-                icon = "document-text"
-                color = "#000080"
-            elif any(w in text_lower for w in ["answer key", "answer"]):
-                update_type = "answer"
-                icon = "document"
-                color = "#FF9933"
-            elif any(w in text_lower for w in ["cut off", "cutoff"]):
-                update_type = "cutOff"
-                icon = "stats-chart"
-                color = "#000080"
-            elif any(w in text_lower for w in ["exam", "notification", "recruitment"]):
-                update_type = "exam"
-                icon = "school"
-                color = "#9C27B0"
-            elif any(w in text_lower for w in ["interview", "document"]):
-                update_type = "interview"
-                icon = "people"
-                color = "#E91E63"
-            if update_type:
-                link = item.get("href", "") if item.name == "a" else ""
-                if link and not link.startswith("http"):
-                    link = "https://ibps.in" + link
-                updates.append({
-                    "type": update_type,
-                    "title_hi": text[:120],
-                    "title_en": text[:120],
-                    "desc_hi": f"IBPS ne {text[:80]} jaari kiya hai.",
-                    "desc_en": f"IBPS has released: {text[:80]}",
-                    "link": link or "https://ibps.in",
-                    "source": "IBPS",
-                    "icon": icon,
-                    "color": color,
-                    "date": datetime.now().strftime("%Y-%m-%d"),
-                })
-        updates = updates[:10]
-    except Exception:
-        pass
-    return updates
+            link = item.get("href", "") if item.name == "a" else ""
+            update = _make_update(text, link, "IBPS", "https://ibps.in")
+            if update:
+                updates.append(update)
+        return updates[:10]
+    except Exception as e:
+        logger.error(f"[IBPS] Parse error: {e}")
+        return updates
 
 
 def scrape_nta_updates() -> List[Dict]:
     updates = []
-    resp = _safe_request("https://nta.ac.in")
+    resp = safe_request("https://nta.ac.in")
     if not resp:
         return updates
     try:
@@ -285,57 +151,21 @@ def scrape_nta_updates() -> List[Dict]:
             text = item.get_text(strip=True)
             if not text or len(text) < 15:
                 continue
-            text_lower = text.lower()
-            update_type = None
-            icon = "document"
-            color = "#000080"
-            if any(w in text_lower for w in ["result", "score card"]):
-                update_type = "result"
-                icon = "trophy"
-                color = "#138808"
-            elif any(w in text_lower for w in ["admit card", "admit"]):
-                update_type = "admit"
-                icon = "document-text"
-                color = "#000080"
-            elif any(w in text_lower for w in ["answer key", "answer", "response sheet"]):
-                update_type = "answer"
-                icon = "document"
-                color = "#FF9933"
-            elif any(w in text_lower for w in ["exam", "schedule", "notification", "registration"]):
-                update_type = "exam"
-                icon = "school"
-                color = "#9C27B0"
-            elif any(w in text_lower for w in ["interview", "counseling"]):
-                update_type = "interview"
-                icon = "people"
-                color = "#E91E63"
-            if update_type:
-                link = item.get("href", "") if item.name == "a" else ""
-                if link and not link.startswith("http"):
-                    link = "https://nta.ac.in" + link
-                updates.append({
-                    "type": update_type,
-                    "title_hi": text[:120],
-                    "title_en": text[:120],
-                    "desc_hi": f"NTA ne {text[:80]} jaari kiya hai.",
-                    "desc_en": f"NTA has released: {text[:80]}",
-                    "link": link or "https://nta.ac.in",
-                    "source": "NTA",
-                    "icon": icon,
-                    "color": color,
-                    "date": datetime.now().strftime("%Y-%m-%d"),
-                })
-        updates = updates[:10]
-    except Exception:
-        pass
-    return updates
+            link = item.get("href", "") if item.name == "a" else ""
+            update = _make_update(text, link, "NTA", "https://nta.ac.in")
+            if update:
+                updates.append(update)
+        return updates[:10]
+    except Exception as e:
+        logger.error(f"[NTA] Parse error: {e}")
+        return updates
 
 
 def scrape_sbi_updates() -> List[Dict]:
     updates = []
-    resp = _safe_request("https://sbi.co.in/web/important-links/important-links")
+    resp = safe_request("https://sbi.co.in/web/important-links/important-links")
     if not resp:
-        resp = _safe_request("https://sbi.co.in")
+        resp = safe_request("https://sbi.co.in")
     if not resp:
         return updates
     try:
@@ -344,59 +174,19 @@ def scrape_sbi_updates() -> List[Dict]:
             text = item.get_text(strip=True)
             if not text or len(text) < 15:
                 continue
-            text_lower = text.lower()
-            update_type = None
-            icon = "document"
-            color = "#000080"
-            if any(w in text_lower for w in ["result", "merit", "selected"]):
-                update_type = "result"
-                icon = "trophy"
-                color = "#138808"
-            elif any(w in text_lower for w in ["admit card", "call letter"]):
-                update_type = "admit"
-                icon = "document-text"
-                color = "#000080"
-            elif any(w in text_lower for w in ["answer key", "answer"]):
-                update_type = "answer"
-                icon = "document"
-                color = "#FF9933"
-            elif any(w in text_lower for w in ["cut off", "cutoff"]):
-                update_type = "cutOff"
-                icon = "stats-chart"
-                color = "#000080"
-            elif any(w in text_lower for w in ["exam", "recruitment", "notification"]):
-                update_type = "exam"
-                icon = "school"
-                color = "#9C27B0"
-            elif any(w in text_lower for w in ["interview", "document verification"]):
-                update_type = "interview"
-                icon = "people"
-                color = "#E91E63"
-            if update_type:
-                link = item.get("href", "") if item.name == "a" else ""
-                if link and not link.startswith("http"):
-                    link = "https://sbi.co.in" + link
-                updates.append({
-                    "type": update_type,
-                    "title_hi": text[:120],
-                    "title_en": text[:120],
-                    "desc_hi": f"SBI ne {text[:80]} jaari kiya hai.",
-                    "desc_en": f"SBI has released: {text[:80]}",
-                    "link": link or "https://sbi.co.in",
-                    "source": "SBI",
-                    "icon": icon,
-                    "color": color,
-                    "date": datetime.now().strftime("%Y-%m-%d"),
-                })
-        updates = updates[:8]
-    except Exception:
-        pass
-    return updates
+            link = item.get("href", "") if item.name == "a" else ""
+            update = _make_update(text, link, "SBI", "https://sbi.co.in")
+            if update:
+                updates.append(update)
+        return updates[:8]
+    except Exception as e:
+        logger.error(f"[SBI] Parse error: {e}")
+        return updates
 
 
 def scrape_bpsc_updates() -> List[Dict]:
     updates = []
-    resp = _safe_request("https://bpsc.bih.nic.in")
+    resp = safe_request("https://bpsc.bih.nic.in")
     if not resp:
         return updates
     try:
@@ -405,55 +195,19 @@ def scrape_bpsc_updates() -> List[Dict]:
             text = item.get_text(strip=True)
             if not text or len(text) < 15:
                 continue
-            text_lower = text.lower()
-            update_type = None
-            icon = "document"
-            color = "#000080"
-            if any(w in text_lower for w in ["result", "final", "selected"]):
-                update_type = "result"
-                icon = "trophy"
-                color = "#138808"
-            elif any(w in text_lower for w in ["admit card", "admit"]):
-                update_type = "admit"
-                icon = "document-text"
-                color = "#000080"
-            elif any(w in text_lower for w in ["answer key", "answer"]):
-                update_type = "answer"
-                icon = "document"
-                color = "#FF9933"
-            elif any(w in text_lower for w in ["exam", "notification", "recruitment", "pt"]):
-                update_type = "exam"
-                icon = "school"
-                color = "#9C27B0"
-            elif any(w in text_lower for w in ["interview", "personality test", "document"]):
-                update_type = "interview"
-                icon = "people"
-                color = "#E91E63"
-            if update_type:
-                link = item.get("href", "") if item.name == "a" else ""
-                if link and not link.startswith("http"):
-                    link = "https://bpsc.bih.nic.in" + link
-                updates.append({
-                    "type": update_type,
-                    "title_hi": text[:120],
-                    "title_en": text[:120],
-                    "desc_hi": f"BPSC ne {text[:80]} jaari kiya hai.",
-                    "desc_en": f"BPSC has released: {text[:80]}",
-                    "link": link or "https://bpsc.bih.nic.in",
-                    "source": "BPSC",
-                    "icon": icon,
-                    "color": color,
-                    "date": datetime.now().strftime("%Y-%m-%d"),
-                })
-        updates = updates[:8]
-    except Exception:
-        pass
-    return updates
+            link = item.get("href", "") if item.name == "a" else ""
+            update = _make_update(text, link, "BPSC", "https://bpsc.bih.nic.in")
+            if update:
+                updates.append(update)
+        return updates[:8]
+    except Exception as e:
+        logger.error(f"[BPSC] Parse error: {e}")
+        return updates
 
 
 def scrape_cbse_updates() -> List[Dict]:
     updates = []
-    resp = _safe_request("https://cbse.gov.in")
+    resp = safe_request("https://cbse.gov.in")
     if not resp:
         return updates
     try:
@@ -462,57 +216,74 @@ def scrape_cbse_updates() -> List[Dict]:
             text = item.get_text(strip=True)
             if not text or len(text) < 15:
                 continue
-            text_lower = text.lower()
-            update_type = None
-            icon = "document"
-            color = "#000080"
-            if any(w in text_lower for w in ["result", "marksheet"]):
-                update_type = "result"
-                icon = "trophy"
-                color = "#138808"
-            elif any(w in text_lower for w in ["admit card", "admit"]):
-                update_type = "admit"
-                icon = "document-text"
-                color = "#000080"
-            elif any(w in text_lower for w in ["answer key", "marking scheme"]):
-                update_type = "answer"
-                icon = "document"
-                color = "#FF9933"
-            elif any(w in text_lower for w in ["exam", "date sheet", "notification"]):
-                update_type = "exam"
-                icon = "school"
-                color = "#9C27B0"
-            if update_type:
-                link = item.get("href", "") if item.name == "a" else ""
-                if link and not link.startswith("http"):
-                    link = "https://cbse.gov.in" + link
-                updates.append({
-                    "type": update_type,
-                    "title_hi": text[:120],
-                    "title_en": text[:120],
-                    "desc_hi": f"CBSE ne {text[:80]} jaari kiya hai.",
-                    "desc_en": f"CBSE has released: {text[:80]}",
-                    "link": link or "https://cbse.gov.in",
-                    "source": "CBSE",
-                    "icon": icon,
-                    "color": color,
-                    "date": datetime.now().strftime("%Y-%m-%d"),
-                })
-        updates = updates[:8]
-    except Exception:
-        pass
-    return updates
+            link = item.get("href", "") if item.name == "a" else ""
+            update = _make_update(text, link, "CBSE", "https://cbse.gov.in")
+            if update:
+                updates.append(update)
+        return updates[:8]
+    except Exception as e:
+        logger.error(f"[CBSE] Parse error: {e}")
+        return updates
 
 
-def _dedup_updates(updates: List[Dict]) -> List[Dict]:
-    seen = set()
-    unique = []
-    for u in updates:
-        key = (u["type"], u["source"], u["title_en"][:60].lower())
-        if key not in seen:
-            seen.add(key)
-            unique.append(u)
-    return unique
+def scrape_pib_rss_updates() -> List[Dict]:
+    updates = []
+    try:
+        items = parse_pib_rss(category="6", lang="1", region="3", max_items=15)
+        for item in items:
+            text = item.get("title", "")
+            if not text or len(text) < 10:
+                continue
+            classified = _classify_update(text)
+            if not classified:
+                classified = ("exam", "school", "#9C27B0")
+            update_type, icon, color = classified
+            updates.append({
+                "type": update_type,
+                "title_hi": text[:120],
+                "title_en": text[:120],
+                "desc_hi": f"PIB ne {text[:80]} jaari kiya hai.",
+                "desc_en": f"PIB has released: {text[:80]}",
+                "link": item.get("link", "https://pib.gov.in"),
+                "source": "PIB",
+                "icon": icon,
+                "color": color,
+                "date": item.get("pub_date", datetime.now().strftime("%Y-%m-%d")),
+            })
+        logger.info(f"[PIB RSS] Got {len(updates)} updates")
+    except Exception as e:
+        logger.error(f"[PIB RSS] Error: {e}")
+    return updates[:15]
+
+
+def scrape_upsc_rss_updates() -> List[Dict]:
+    updates = []
+    try:
+        items = parse_upsc_rss(max_items=15)
+        for item in items:
+            text = item.get("title", "")
+            if not text or len(text) < 10:
+                continue
+            classified = _classify_update(text)
+            if not classified:
+                classified = ("exam", "school", "#9C27B0")
+            update_type, icon, color = classified
+            updates.append({
+                "type": update_type,
+                "title_hi": text[:120],
+                "title_en": text[:120],
+                "desc_hi": f"UPSC ne {text[:80]} jaari kiya hai.",
+                "desc_en": f"UPSC has released: {text[:80]}",
+                "link": item.get("link", "https://upsc.gov.in"),
+                "source": "UPSC",
+                "icon": icon,
+                "color": color,
+                "date": item.get("pub_date", datetime.now().strftime("%Y-%m-%d")),
+            })
+        logger.info(f"[UPSC RSS] Got {len(updates)} updates")
+    except Exception as e:
+        logger.error(f"[UPSC RSS] Error: {e}")
+    return updates[:15]
 
 
 def scrape_govt_updates(force: bool = False) -> List[Dict]:
@@ -521,10 +292,10 @@ def scrape_govt_updates(force: bool = False) -> List[Dict]:
     if not force and _updates_cache and (time.time() - _cache_time) < CACHE_TTL:
         return _updates_cache
 
-    all_updates = []
-    scrapers = [
+    tasks = [
+        ("PIB_RSS", scrape_pib_rss_updates),
+        ("UPSC_RSS", scrape_upsc_rss_updates),
         ("SSC", scrape_ssc_updates),
-        ("UPSC", scrape_upsc_updates),
         ("RRB", scrape_rrb_updates),
         ("IBPS", scrape_ibps_updates),
         ("NTA", scrape_nta_updates),
@@ -533,18 +304,19 @@ def scrape_govt_updates(force: bool = False) -> List[Dict]:
         ("CBSE", scrape_cbse_updates),
     ]
 
-    for name, scraper_fn in scrapers:
-        try:
-            results = scraper_fn()
-            all_updates.extend(results)
-        except Exception:
-            pass
+    results = run_parallel(tasks)
+    all_updates = []
+    for source, items in results.items():
+        all_updates.extend(items)
 
-    all_updates = _dedup_updates(all_updates)
+    all_updates = dedup_updates(all_updates)
     all_updates.sort(key=lambda x: x.get("date", ""), reverse=True)
 
     if not all_updates:
         all_updates = _get_fallback_updates()
+        logger.warning("All scrapers failed, using fallback data")
+    else:
+        logger.info(f"Total scraped: {len(all_updates)} updates from {len(results)} sources")
 
     _updates_cache = all_updates
     _cache_time = time.time()
@@ -559,30 +331,30 @@ def _get_fallback_updates() -> List[Dict]:
          "desc_hi": "SSC ne CGL 2025 ka final result jaari kar diya hai.", "desc_en": "SSC has released CGL 2025 final result.",
          "link": "https://ssc.nic.in", "source": "SSC", "icon": "trophy", "color": "#138808", "date": today},
         {"type": "admit", "title_hi": "UPSC Civil Services Prelims 2025 Admit Card", "title_en": "UPSC Civil Services Prelims 2025 Admit Card",
-         "desc_hi": "UPSC ne Civil Services Prelims 2025 ka admit card jaari kar diya hai.", "desc_en": "UPSC has released Civil Services Prelims 2025 admit card.",
+         "desc_hi": "UPSC ne Civil Services Prelims 2025 ka admit card jaari kar diya.", "desc_en": "UPSC has released Civil Services Prelims 2025 admit card.",
          "link": "https://upsc.gov.in", "source": "UPSC", "icon": "document-text", "color": "#000080", "date": today},
         {"type": "answer", "title_hi": "IBPS PO Mains Answer Key 2025", "title_en": "IBPS PO Mains Answer Key 2025",
-         "desc_hi": "IBPS ne PO Mains 2025 ki answer key jaari kar diya hai.", "desc_en": "IBPS has released PO Mains 2025 answer key.",
+         "desc_hi": "IBPS ne PO Mains 2025 ki answer key jaari kar diya.", "desc_en": "IBPS has released PO Mains 2025 answer key.",
          "link": "https://ibps.in", "source": "IBPS", "icon": "document", "color": "#FF9933", "date": today},
         {"type": "cutOff", "title_hi": "SBI Clerk Mains Cut-Off 2025", "title_en": "SBI Clerk Mains Cut-Off 2025",
-         "desc_hi": "SBI ne Clerk Mains 2025 ki cut-off jaari kar diya hai.", "desc_en": "SBI has released Clerk Mains 2025 cut-off.",
+         "desc_hi": "SBI ne Clerk Mains 2025 ki cut-off jaari kar diya.", "desc_en": "SBI has released Clerk Mains 2025 cut-off.",
          "link": "https://sbi.co.in", "source": "SBI", "icon": "stats-chart", "color": "#000080", "date": today},
         {"type": "exam", "title_hi": "NTA UGC NET Registration 2025", "title_en": "NTA UGC NET Registration 2025",
          "desc_hi": "NTA ne UGC NET 2025 ki registration shuru kar di hai.", "desc_en": "NTA has started UGC NET 2025 registration.",
          "link": "https://ugcnet.nta.ac.in", "source": "NTA", "icon": "school", "color": "#9C27B0", "date": today},
         {"type": "interview", "title_hi": "BPSC 70th Interview Schedule 2025", "title_en": "BPSC 70th Interview Schedule 2025",
-         "desc_hi": "BPSC ne 70th Combined Competitive Exam ka interview schedule jaari kar diya.", "desc_en": "BPSC has released 70th CCE interview schedule.",
+         "desc_hi": "BPSC ne 70th CCE ka interview schedule jaari kar diya.", "desc_en": "BPSC has released 70th CCE interview schedule.",
          "link": "https://bpsc.bih.nic.in", "source": "BPSC", "icon": "people", "color": "#E91E63", "date": today},
         {"type": "result", "title_hi": "RRB NTPC CBT-2 Result 2025", "title_en": "RRB NTPC CBT-2 Result 2025",
-         "desc_hi": "RRB ne NTPC CBT-2 ka result jaari kar diya hai.", "desc_en": "RRB has released NTPC CBT-2 result.",
+         "desc_hi": "RRB ne NTPC CBT-2 ka result jaari kar diya.", "desc_en": "RRB has released NTPC CBT-2 result.",
          "link": "https://indianrailways.gov.in", "source": "RRB", "icon": "trophy", "color": "#138808", "date": today},
         {"type": "admit", "title_hi": "CTET December 2024 Admit Card", "title_en": "CTET December 2024 Admit Card",
-         "desc_hi": "CBSE ne CTET December 2024 ka admit card jaari kar diya hai.", "desc_en": "CBSE has released CTET December 2024 admit card.",
+         "desc_hi": "CBSE ne CTET December 2024 ka admit card jaari kar diya.", "desc_en": "CBSE has released CTET December 2024 admit card.",
          "link": "https://ctet.nic.in", "source": "CBSE", "icon": "document-text", "color": "#000080", "date": today},
         {"type": "exam", "title_hi": "Delhi Police Constable Exam Date 2025", "title_en": "Delhi Police Constable Exam Date 2025",
          "desc_hi": "SSC ne Delhi Police Constable 2025 ki exam date announce kar di.", "desc_en": "SSC has announced Delhi Police Constable 2025 exam date.",
          "link": "https://ssc.nic.in", "source": "SSC", "icon": "school", "color": "#9C27B0", "date": today},
         {"type": "answer", "title_hi": "NTA UGC NET June 2025 Answer Key", "title_en": "NTA UGC NET June 2025 Answer Key",
-         "desc_hi": "NTA ne UGC NET June 2025 ki provisional answer key jaari kar diya hai.", "desc_en": "NTA has released UGC NET June 2025 provisional answer key.",
+         "desc_hi": "NTA ne UGC NET June 2025 ki answer key jaari kar diya.", "desc_en": "NTA has released UGC NET June 2025 answer key.",
          "link": "https://ugcnet.nta.ac.in", "source": "NTA", "icon": "document", "color": "#FF9933", "date": today},
     ]

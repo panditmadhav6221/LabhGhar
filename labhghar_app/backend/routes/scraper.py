@@ -1,8 +1,12 @@
+import logging
+import time
+from datetime import datetime
+
 from fastapi import APIRouter, HTTPException
 from database import supabase
 from scrapers.schemes import scrape_schemes
-from datetime import datetime
-import time
+
+logger = logging.getLogger("labhghar.routes.scraper")
 
 router = APIRouter(prefix="/api/scrape", tags=["scraper"])
 
@@ -11,8 +15,22 @@ _cache_time = 0
 CACHE_TTL = 3600
 
 
+def _log_scrape(source: str, status: str, items_count: int = 0, duration_ms: int = 0, error_message: str = None):
+    try:
+        supabase.table("scrape_logs").insert({
+            "source": source,
+            "status": status,
+            "items_count": items_count,
+            "duration_ms": duration_ms,
+            "error_message": error_message,
+        }).execute()
+    except Exception as e:
+        logger.warning(f"Failed to log scrape event: {e}")
+
+
 @router.post("/schemes")
 def scrape_new_schemes():
+    start = time.time()
     try:
         scraped = scrape_schemes(force=True)
         added = 0
@@ -67,14 +85,20 @@ def scrape_new_schemes():
             except Exception:
                 continue
 
+        duration_ms = int((time.time() - start) * 1000)
+        _log_scrape("schemes", "success", len(scraped), duration_ms)
+
         return {
             "message": "Schemes scraped successfully",
             "total_scraped": len(scraped),
             "added": added,
             "updated": updated,
+            "duration_ms": duration_ms,
             "timestamp": datetime.now().isoformat(),
         }
     except Exception as e:
+        duration_ms = int((time.time() - start) * 1000)
+        _log_scrape("schemes", "error", 0, duration_ms, str(e))
         raise HTTPException(status_code=500, detail=f"Scraping failed: {str(e)}")
 
 
@@ -108,12 +132,69 @@ def deactivate_expired_schemes():
 
 @router.get("/status")
 def get_scrape_status():
+    last_scrapes = {}
+    try:
+        for source in ["schemes", "govt_updates", "calendar_events"]:
+            result = (
+                supabase.table("scrape_logs")
+                .select("created_at, status, items_count")
+                .eq("source", source)
+                .order("created_at", desc=True)
+                .limit(1)
+                .execute()
+            )
+            if result.data:
+                entry = result.data[0]
+                last_scrapes[source] = {
+                    "last_run": entry.get("created_at"),
+                    "status": entry.get("status"),
+                    "items_count": entry.get("items_count"),
+                }
+            else:
+                last_scrapes[source] = {"last_run": None, "status": "never_run", "items_count": 0}
+    except Exception as e:
+        logger.warning(f"Failed to fetch scrape status from DB: {e}")
+
     return {
-        "last_schemes_scrape": datetime.now().isoformat(),
-        "last_updates_scrape": datetime.now().isoformat(),
         "status": "active",
+        "last_scrapes": last_scrapes,
         "sources": {
             "schemes": ["india.gov.in", "pib.gov.in", "nrega.nic.in"],
             "updates": ["ssc.nic.in", "upsc.gov.in", "indianrailways.gov.in", "ibps.in", "nta.ac.in", "sbi.co.in", "bpsc.bih.nic.in", "cbse.gov.in"],
+            "calendar": ["ssc.nic.in", "upsc.gov.in", "ibps.in", "indianrailways.gov.in", "nta.ac.in", "results.gov.in"],
         },
+    }
+
+
+@router.get("/health")
+def get_scrape_health():
+    health = {}
+    try:
+        for source in ["schemes", "govt_updates", "calendar_events"]:
+            result = (
+                supabase.table("scrape_logs")
+                .select("created_at, status, items_count, duration_ms, error_message")
+                .eq("source", source)
+                .order("created_at", desc=True)
+                .limit(5)
+                .execute()
+            )
+            entries = result.data or []
+            success_count = sum(1 for e in entries if e.get("status") == "success")
+            last_error = next((e.get("error_message") for e in entries if e.get("status") == "error"), None)
+            health[source] = {
+                "recent_runs": len(entries),
+                "success_rate": f"{success_count}/{len(entries)}" if entries else "0/0",
+                "last_run": entries[0].get("created_at") if entries else None,
+                "last_status": entries[0].get("status") if entries else "unknown",
+                "last_items": entries[0].get("items_count") if entries else 0,
+                "last_duration_ms": entries[0].get("duration_ms") if entries else 0,
+                "last_error": last_error,
+            }
+    except Exception as e:
+        logger.warning(f"Failed to fetch health data: {e}")
+
+    return {
+        "health": health,
+        "timestamp": datetime.now().isoformat(),
     }

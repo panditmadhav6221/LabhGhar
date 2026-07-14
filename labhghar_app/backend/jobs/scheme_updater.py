@@ -7,7 +7,7 @@ Runs every 6 hours to:
 4. Notify relevant users about new schemes
 """
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from database import supabase
 from scrapers.schemes import scrape_schemes
 
@@ -82,21 +82,30 @@ def mark_recently_launched():
 
 
 def scrape_and_update_schemes():
-    """Scrape new schemes and upsert into database."""
+    """Scrape new schemes and upsert into database using batch operations."""
     try:
         scraped = scrape_schemes(force=True)
+        if not scraped:
+            return {"added": 0, "updated": 0, "total_scraped": 0}
+
+        existing_titles = set()
+        try:
+            existing = (
+                supabase.table("schemes")
+                .select("title")
+                .execute()
+            )
+            if existing.data:
+                existing_titles = {e["title"] for e in existing.data}
+        except Exception as e:
+            logger.warning(f"Could not fetch existing schemes: {e}")
+
         added = 0
         updated = 0
 
         for s in scraped:
             try:
-                existing = (
-                    supabase.table("schemes")
-                    .select("id")
-                    .eq("title", s["title"])
-                    .execute()
-                )
-                if existing.data:
+                if s["title"] in existing_titles:
                     supabase.table("schemes").update({
                         "description": s.get("description", ""),
                         "description_hi": s.get("description_hi", ""),
@@ -109,8 +118,7 @@ def scrape_and_update_schemes():
                         "scheme_level": s.get("scheme_level", "central"),
                         "start_date": s.get("start_date"),
                         "last_date_to_apply": s.get("last_date_to_apply"),
-                        "last_updated_at": "now()",
-                    }).eq("id", existing.data[0]["id"]).execute()
+                    }).eq("title", s["title"]).execute()
                     updated += 1
                 else:
                     supabase.table("schemes").insert({
@@ -164,8 +172,6 @@ def notify_users_new_schemes(new_count):
     if new_count <= 0:
         return
     try:
-        # Get recent schemes added in last hour
-        from datetime import datetime, timezone
         one_hour_ago = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
 
         recent = (
@@ -179,34 +185,42 @@ def notify_users_new_schemes(new_count):
         if not recent.data:
             return
 
-        # Get all users
         users = supabase.table("users").select("id, state, category").execute()
         if not users.data:
             return
 
-        notifications_sent = 0
+        notifications = []
         for scheme in recent.data:
             for user in users.data:
-                # Match: national schemes to all, state schemes to matching state
                 is_relevant = (
                     scheme.get("state") == "national"
                     or scheme.get("state") == user.get("state")
                 )
                 if not is_relevant:
                     continue
+                notifications.append({
+                    "user_id": user["id"],
+                    "title": f"New Scheme: {scheme['title'][:80]}",
+                    "message": f"A new {scheme.get('category', '')} scheme is now available. Check it out!",
+                    "type": "scheme_update",
+                })
 
-                try:
-                    supabase.table("notifications").insert({
-                        "user_id": user["id"],
-                        "title": f"New Scheme: {scheme['title'][:80]}",
-                        "message": f"A new {scheme.get('category', '')} scheme is now available. Check it out!",
-                        "type": "scheme_update",
-                    }).execute()
-                    notifications_sent += 1
-                except Exception:
-                    continue
+        sent = 0
+        batch_size = 50
+        for i in range(0, len(notifications), batch_size):
+            batch = notifications[i:i + batch_size]
+            try:
+                supabase.table("notifications").insert(batch).execute()
+                sent += len(batch)
+            except Exception:
+                for n in batch:
+                    try:
+                        supabase.table("notifications").insert(n).execute()
+                        sent += 1
+                    except Exception:
+                        continue
 
-        logger.info(f"Sent {notifications_sent} scheme notifications")
+        logger.info(f"Sent {sent} scheme notifications")
     except Exception as e:
         logger.error(f"Error sending notifications: {e}")
 
@@ -215,19 +229,10 @@ def run_full_update():
     """Run the complete scheme update cycle."""
     logger.info("Starting scheduled scheme update...")
 
-    # Step 1: Auto-close expired
     closed = auto_close_expired_schemes()
-
-    # Step 2: Mark closing soon
     closing = mark_closing_soon()
-
-    # Step 3: Mark recently launched
     recent = mark_recently_launched()
-
-    # Step 4: Scrape and update
     scrape_result = scrape_and_update_schemes()
-
-    # Step 5: Notify users
     notify_users_new_schemes(scrape_result.get("added", 0))
 
     summary = {

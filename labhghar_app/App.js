@@ -68,6 +68,8 @@ import EventDetailScreen from "./src/screens/EventDetailScreen";
 import ExamResultsScreen from "./src/screens/ExamResultsScreen";
 import CutoffTrackerScreen from "./src/screens/CutoffTrackerScreen";
 import CertificateGuideScreen from "./src/screens/CertificateGuideScreen";
+import CertificateListingScreen from "./src/screens/CertificateListingScreen";
+import CertificateDetailScreen from "./src/screens/CertificateDetailScreen";
 import ExamPreparationScreen from "./src/screens/ExamPreparationScreen";
 import ScholarshipListingScreen from "./src/screens/ScholarshipListingScreen";
 import ScholarshipDetailScreen from "./src/screens/ScholarshipDetailScreen";
@@ -178,6 +180,8 @@ function AppNavigator() {
         <Stack.Screen name="ExamResults" component={ExamResultsScreen} options={{ headerShown: false }} />
         <Stack.Screen name="CutoffTracker" component={CutoffTrackerScreen} options={{ headerShown: false }} />
         <Stack.Screen name="CertificateGuide" component={CertificateGuideScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="CertificateList" component={CertificateListingScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="CertificateDetail" component={CertificateDetailScreen} options={{ headerShown: false }} />
         <Stack.Screen name="ExamPreparation" component={ExamPreparationScreen} options={{ headerShown: false }} />
         <Stack.Screen name="ScholarshipList" component={ScholarshipListingScreen} options={{ headerShown: false }} />
         <Stack.Screen name="ScholarshipDetail" component={ScholarshipDetailScreen} options={{ headerShown: false }} />
