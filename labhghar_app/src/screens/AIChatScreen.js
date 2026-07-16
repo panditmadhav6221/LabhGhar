@@ -25,6 +25,11 @@ const QUICK_ACTIONS = [
   { icon: "briefcase", labelHi: "नौकरी", labelEn: "Jobs", action: "jobs" },
   { icon: "medkit", labelHi: "स्वास्थ्य", labelEn: "Health", action: "health" },
   { icon: "call", labelHi: "हेल्पलाइन", labelEn: "Helpline", action: "helpline" },
+  { icon: "document-text", labelHi: "प्रमाणपत्र", labelEn: "Certificates", action: "certificates" },
+  { icon: "calendar", labelHi: "कैलेंडर", labelEn: "Calendar", action: "calendar" },
+  { icon: "location", labelHi: "नज़दीकी सेवा", labelEn: "Nearby", action: "nearby" },
+  { icon: "checkmark-circle", labelHi: "पात्रता", labelEn: "Eligibility", action: "eligibility" },
+  { icon: "calculator", labelHi: "कैलकुलेटर", labelEn: "Calculator", action: "calculator" },
 ];
 
 const SUGGESTED_QUESTIONS = [
@@ -136,6 +141,11 @@ export default function AIChatScreen({ navigation }) {
       jobs: lang === "hi" ? "Sarkari naukri ke baare mein batayein" : "Tell me about government jobs",
       health: lang === "hi" ? "Swasthya yojanao ke baare mein batayein" : "Tell me about health schemes",
       helpline: lang === "hi" ? "Helpline number batayein" : "Give me helpline numbers",
+      certificates: lang === "hi" ? "Pramanpatra kaise apply karein" : "How to apply for certificates",
+      calendar: lang === "hi" ? "Sarkari chuttiya aur dates batayein" : "Tell me about holidays and important dates",
+      nearby: lang === "hi" ? "Najdeeki sarkari karyalay dhundhein" : "Find nearby government offices",
+      eligibility: lang === "hi" ? "Meri yojanao ki patrata check karein" : "Check my scheme eligibility",
+      calculator: lang === "hi" ? "Labh calculator chalayein" : "Calculate my benefits",
     };
     handleSend(questions[action] || action);
   };
