@@ -63,7 +63,7 @@ import VersionUpdateScreen from "./src/screens/VersionUpdateScreen";
 import StateDashboardScreen from "./src/screens/StateDashboardScreen";
 import LifeEventScreen from "./src/screens/LifeEventScreen";
 import NearbyServicesScreen from "./src/screens/NearbyServicesScreen";
-import AIChatScreen from "./src/screens/AIChatScreen";
+
 import EventDetailScreen from "./src/screens/EventDetailScreen";
 import ExamResultsScreen from "./src/screens/ExamResultsScreen";
 import CutoffTrackerScreen from "./src/screens/CutoffTrackerScreen";
@@ -177,7 +177,7 @@ function AppNavigator() {
         <Stack.Screen name="StateDashboard" component={StateDashboardScreen} options={{ headerShown: false }} />
         <Stack.Screen name="LifeEvent" component={LifeEventScreen} options={{ headerShown: false }} />
 <Stack.Screen name="NearbyServices" component={NearbyServicesScreen} options={{ headerShown: false }} />
-        <Stack.Screen name="AIChat" component={AIChatScreen} options={{ headerShown: false }} />
+
         <Stack.Screen name="EventDetail" component={EventDetailScreen} options={{ headerShown: false }} />
         <Stack.Screen name="ExamResults" component={ExamResultsScreen} options={{ headerShown: false }} />
         <Stack.Screen name="CutoffTracker" component={CutoffTrackerScreen} options={{ headerShown: false }} />

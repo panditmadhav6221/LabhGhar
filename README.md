@@ -33,7 +33,6 @@ LabhGhar is a bilingual (Hindi/English) mobile application that helps citizens d
 | **Languages** | Hindi, English |
 | **Backend** | FastAPI (Python) |
 | **Database** | Supabase (PostgreSQL) |
-| **AI** | Google Gemini |
 | **Deployment** | Render.com (API), EAS Build (Mobile) |
 | **License** | MIT |
 
@@ -89,8 +88,7 @@ LabhGhar is a bilingual (Hindi/English) mobile application that helps citizens d
 
 1. **User opens app** → AuthContext checks stored JWT token
 2. **User browses schemes** → API Client sends request → FastAPI routes → Supabase query → Response
-3. **AI Chat** → User query → FastAPI → Google Gemini API → Response
-4. **Background Jobs** → Scrapers fetch government data → Update database (every 6 hours)
+3. **Background Jobs** → Scrapers fetch government data → Update database (every 6 hours)
 5. **Notifications** → Push tokens registered → Firebase/Expo push notifications
 
 ---
@@ -120,7 +118,6 @@ LabhGhar is a bilingual (Hindi/English) mobile application that helps citizens d
 | Supabase | PostgreSQL database + auth |
 | python-jose | JWT token handling |
 | passlib + bcrypt | Password hashing |
-| Google Gemini AI | AI chat integration |
 | BeautifulSoup4 + lxml | Web scraping |
 | APScheduler | Background job scheduling |
 | uvicorn | ASGI server |
@@ -201,17 +198,16 @@ LabhGhar/
 │       │   ├── dependencies.py      # Auth middleware
 │       │   └── token_manager.py     # JWT management
 │       │
-│       ├── routes/                  # 16 API route files
-│       │   ├── auth.py              # Authentication
-│       │   ├── schemes.py           # Government schemes
-│       │   ├── bookmarks.py         # Bookmarks
-│       │   ├── scholarships.py      # Scholarships
-│       │   ├── certificates.py      # Certificates
-│       │   ├── notifications.py     # Notifications
-│       │   ├── ai_chat.py           # AI chat
-│       │   ├── calendar.py          # Calendar events
-│       │   ├── ... (16 total)
-│       │   └── exams.py             # Exam data
+      │   ├── routes/                  # 15 API route files
+      │   │   ├── auth.py              # Authentication
+      │   │   ├── schemes.py           # Government schemes
+      │   │   ├── bookmarks.py         # Bookmarks
+      │   │   ├── scholarships.py      # Scholarships
+      │   │   ├── certificates.py      # Certificates
+      │   │   ├── notifications.py     # Notifications
+      │   │   ├── calendar.py          # Calendar events
+      │   │   ├── ... (15 total)
+      │   │   └── exams.py             # Exam data
 │       │
 │       ├── scrapers/                # Data scrapers
 │       │   ├── schemes.py           # Scheme scraping
@@ -253,7 +249,6 @@ LabhGhar/
 - **Government Updates** — Latest news and notifications
 - **Life Events** — Scheme recommendations based on life events
 - **Scheme Comparison** — Compare multiple schemes side-by-side
-- **AI Chat** — Gemini-powered scheme discovery assistant
 
 ### User Experience
 - **Bilingual** — Hindi / English toggle
@@ -270,7 +265,7 @@ LabhGhar/
 - Quick menu (left) with module shortcuts
 - 3-dot dropdown menu with settings & actions
 - Feature grid cards for quick navigation
-- Floating buttons for notifications & AI chat
+- Floating buttons for notifications
 
 ---
 
@@ -285,7 +280,7 @@ LabhGhar/
 | **Certificates** | Certificate List, Certificate Detail, Certificate Guide |
 | **Documents** | Document Tracker, Download Center |
 | **Updates** | Govt Updates, Notifications, Calendar, Event Detail |
-| **Services** | Nearby Services (Map), AI Chat, Life Events |
+| **Services** | Nearby Services (Map), Life Events |
 | **Exams** | Exam Preparation, Exam Results, Cutoff Tracker |
 | **User** | Bookmarks, Apply Tracking, Referral, Feedback |
 | **Security** | Security Setup, Security Verify, Forget PIN |
@@ -301,7 +296,7 @@ LabhGhar/
 https://labhghar.onrender.com/api
 ```
 
-### Endpoints (16 Route Modules)
+### Endpoints (15 Route Modules)
 
 | Module | Prefix | Key Endpoints |
 |--------|--------|---------------|
@@ -311,7 +306,6 @@ https://labhghar.onrender.com/api
 | Scholarships | `/scholarships` | `GET /`, `GET /{id}`, `GET /categories` |
 | Certificates | `/certificates` | `GET /`, `GET /{id}`, `GET /categories`, `POST /bookmarks` |
 | Notifications | `/notifications` | `GET /`, `POST /register-push` |
-| AI Chat | `/ai-chat` | `POST /chat` |
 | Calendar | `/calendar` | `GET /events`, `GET /{id}` |
 | Feedback | `/feedback` | `POST /`, `GET /faqs` |
 | Exams | `/exams` | `GET /results`, `GET /cutoffs` |
@@ -383,7 +377,6 @@ https://labhghar.onrender.com/api
 - Python 3.10+
 - Expo CLI (`npm install -g expo-cli`)
 - Supabase account
-- Google Gemini API key
 
 ### Frontend Setup
 
@@ -401,7 +394,7 @@ cd labhghar_app/backend
 python -m venv venv
 source venv/bin/activate            # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env                # Set Supabase + Gemini keys
+cp .env.example .env                # Set Supabase keys
 python main.py
 ```
 
@@ -426,7 +419,6 @@ EXPO_PUBLIC_API_URL=https://labhghar.onrender.com/api
 ```env
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_KEY=your-supabase-anon-key
-GEMINI_API_KEY=your-google-gemini-key
 JWT_SECRET=your-jwt-secret
 ```
 

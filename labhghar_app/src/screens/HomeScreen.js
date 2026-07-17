@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -13,7 +13,6 @@ import {
   Dimensions,
   Image,
   Platform,
-  Animated,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -34,16 +33,7 @@ export default function HomeScreen({ navigation }) {
   const [menuVisible, setMenuVisible] = useState(false);
   const [quickMenuVisible, setQuickMenuVisible] = useState(false);
   const [visitorCount, setVisitorCount] = useState(0);
-  const pulseAnim = useRef(new Animated.Value(1)).current;
 
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1.4, duration: 1000, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 1, duration: 1000, useNativeDriver: true }),
-      ])
-    ).start();
-  }, []);
 
   useEffect(() => {
     (async () => {
@@ -630,17 +620,8 @@ export default function HomeScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      {/* Floating AI Assistant Circle */}
-      <TouchableOpacity
-        style={styles.floatingAI}
-        onPress={() => navigation.navigate("AIChat")}
-        activeOpacity={0.8}
-      >
-        <Animated.View style={[styles.floatingAIPulse, { transform: [{ scale: pulseAnim }] }]} />
-        <View style={styles.floatingAIBubble}>
-          <Text style={styles.floatingAILetters}>LG</Text>
-        </View>
-      </TouchableOpacity>
+
+
     </SafeAreaView>
   );
 }
@@ -915,39 +896,4 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
 
-  // Floating AI Assistant
-  floatingAI: {
-    position: "absolute",
-    bottom: 80,
-    right: 20,
-    zIndex: 999,
-  },
-  floatingAIBubble: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#E91E63",
-    alignItems: "center",
-    justifyContent: "center",
-    elevation: 8,
-    shadowColor: "#E91E63",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    zIndex: 2,
-  },
-  floatingAILetters: {
-    color: "#FFF",
-    fontSize: 18,
-    fontWeight: "800",
-  },
-  floatingAIPulse: {
-    position: "absolute",
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#E91E63",
-    opacity: 0.3,
-    zIndex: 1,
-  },
 });

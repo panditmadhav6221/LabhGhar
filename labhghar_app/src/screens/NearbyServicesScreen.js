@@ -675,7 +675,7 @@ export default function NearbyServicesScreen({ navigation, route }) {
                   </View>
                 </View>
                 <Text style={[styles.aiTipText, { color: colors.textSecondary }]}>
-                  💡 <Text style={{ fontWeight: "700" }}>AI Assistant Suggestion</Text>: This office experiences high traffic between 1:00 PM and 3:00 PM. Apply online beforehand to accelerate queue verification.
+                  💡 <Text style={{ fontWeight: "700" }}>Tip</Text>: This office experiences high traffic between 1:00 PM and 3:00 PM. Apply online beforehand to accelerate queue verification.
                 </Text>
               </View>
 

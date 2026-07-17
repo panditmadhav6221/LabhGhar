@@ -13,8 +13,7 @@ services:
         sync: false
       - key: SECRET_KEY
         sync: false
-      - key: GEMINI_API_KEY
-        sync: false
+
       - key: ENABLE_SCHEDULER
         value: "true"
       - key: PYTHONDONTWRITEBYTECODE
@@ -35,8 +34,7 @@ services:
         sync: false
       - key: SUPABASE_KEY
         sync: false
-      - key: GEMINI_API_KEY
-        sync: false
+
       - key: PYTHONDONTWRITEBYTECODE
         value: "1"
       - key: PYTHONUNBUFFERED

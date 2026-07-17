@@ -496,24 +496,6 @@ export async function getFAQs() {
   return request("/feedback/faq");
 }
 
-// =======================
-// AI CHAT
-// =======================
-
-export async function sendChatMessage(message, history = [], token) {
-  return request("/ai-chat", {
-    method: "POST",
-    body: JSON.stringify({ message, history }),
-    token,
-  });
-}
-
-export async function sendGuestChatMessage(message, history = []) {
-  return request("/ai-chat/guest", {
-    method: "POST",
-    body: JSON.stringify({ message, history }),
-  });
-}
 
 // =======================
 // REFERRALS
