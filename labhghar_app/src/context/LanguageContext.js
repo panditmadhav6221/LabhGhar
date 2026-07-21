@@ -22,7 +22,11 @@ export function LanguageProvider({ children }) {
     AsyncStorage.setItem("language", next);
   };
 
-  const t = translations[lang];
+  const rawT = translations[lang];
+  const t = Object.assign(
+    (en, hi) => (lang === "hi" ? hi : en),
+    rawT
+  );
 
   return (
     <LanguageContext.Provider value={{ lang, t, toggleLanguage }}>
