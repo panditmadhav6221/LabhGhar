@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect, useCallback, useContext } from "react";
 import { Platform } from "react-native";
+import Constants from "expo-constants";
 import { AuthContext } from "./AuthContext";
 import {
   getNotifications,
@@ -67,6 +68,13 @@ export function NotificationsProvider({ children }) {
 
   const registerForPush = async () => {
     if (!token || Platform.OS === "web") return;
+
+    // Push notifications are not supported in Expo Go starting with SDK 53
+    if (Constants.appOwnership === "expo") {
+      console.warn("Push notifications are disabled in Expo Go. Use a custom development build to test remote notifications.");
+      return;
+    }
+
     try {
       const { default: Notifications } = await import("expo-notifications");
       const { status: existingStatus } = await Notifications.getPermissionsAsync();
