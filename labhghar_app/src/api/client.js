@@ -701,10 +701,11 @@ export async function searchCertificates(query) {
 export async function toggleCertificateBookmark(certificateId, token) {
   return request("/certificates/bookmarks", {
     method: "POST",
-    body: JSON.stringify({ user_id: token, certificate_id: certificateId }),
+    body: JSON.stringify({ certificate_id: certificateId }),
+    token,
   });
 }
 
 export async function getCertificateBookmarks(token) {
-  return request(`/certificates/user/bookmarks?user_id=${token}`);
+  return request("/certificates/user/bookmarks", { token });
 }

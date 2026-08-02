@@ -62,7 +62,7 @@ export default function CertificateDetailScreen({ route, navigation }) {
       return;
     }
     try {
-      const result = await toggleCertificateBookmark(certificateId, user.id);
+      const result = await toggleCertificateBookmark(certificateId);
       setBookmarked(result.bookmarked);
     } catch (e) {
       console.error("Bookmark error:", e);

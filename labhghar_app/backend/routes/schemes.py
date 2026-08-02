@@ -3,6 +3,7 @@ from typing import Optional, List
 from database import supabase
 from schemas import SchemeResponse
 from auth.dependencies import optional_user
+from scrapers.utils import safe_filter_value
 from datetime import date, timedelta
 import time
 
@@ -120,40 +121,53 @@ def get_schemes(
         # Never show closed schemes in the main list
         query = query.neq("status", "closed")
 
+        safe_or = {}
+        for f_name, f_value in [
+            ("state", state), ("gender", gender), ("minority", minority),
+            ("disability", disability), ("marital_status", marital_status),
+            ("children", children), ("family_income", family_income),
+            ("urban_rural", urban_rural), ("farmer_type", farmer_type),
+            ("occupation", occupation),
+        ]:
+            cleaned = safe_filter_value(f_value)
+            if cleaned:
+                safe_or[f_name] = cleaned
+        safe_search = safe_filter_value(search)
+
         if category:
             query = query.eq("category", category)
-        if state:
-            query = query.or_(f"state.eq.national,state.eq.{state}")
+        if safe_or.get("state"):
+            query = query.or_(f"state.eq.national,state.eq.{safe_or['state']}")
         if age is not None:
             query = query.gte("max_age", age)
-        if gender and gender != "All":
-            query = query.or_(f"gender.eq.All,gender.eq.{gender}")
+        if safe_or.get("gender") and gender != "All":
+            query = query.or_(f"gender.eq.All,gender.eq.{safe_or['gender']}")
         if education:
             query = query.eq("education", education)
         if employment:
             query = query.eq("employment", employment)
         if scheme_type:
             query = query.eq("scheme_type", scheme_type)
-        if minority and minority != "No":
-            query = query.or_(f"minority.eq.No,minority.eq.{minority}")
-        if disability and disability != "No":
-            query = query.or_(f"disability.eq.Any,disability.eq.{disability}")
-        if marital_status and marital_status != "Any":
-            query = query.or_(f"marital_status.eq.Any,marital_status.eq.{marital_status}")
-        if children and children != "Any":
-            query = query.or_(f"children.eq.Any,children.eq.{children}")
-        if family_income:
-            query = query.or_(f"family_income.eq.Any,family_income.eq.{family_income}")
-        if urban_rural and urban_rural != "Any":
-            query = query.or_(f"urban_rural.eq.Any,urban_rural.eq.{urban_rural}")
-        if farmer_type and farmer_type != "Any":
-            query = query.or_(f"farmer_type.eq.Any,farmer_type.eq.{farmer_type}")
-        if occupation and occupation != "Any":
-            query = query.or_(f"occupation.eq.Any,occupation.eq.{occupation}")
-        if search:
+        if safe_or.get("minority") and minority != "No":
+            query = query.or_(f"minority.eq.No,minority.eq.{safe_or['minority']}")
+        if safe_or.get("disability") and disability != "No":
+            query = query.or_(f"disability.eq.Any,disability.eq.{safe_or['disability']}")
+        if safe_or.get("marital_status") and marital_status != "Any":
+            query = query.or_(f"marital_status.eq.Any,marital_status.eq.{safe_or['marital_status']}")
+        if safe_or.get("children") and children != "Any":
+            query = query.or_(f"children.eq.Any,children.eq.{safe_or['children']}")
+        if safe_or.get("family_income"):
+            query = query.or_(f"family_income.eq.Any,family_income.eq.{safe_or['family_income']}")
+        if safe_or.get("urban_rural") and urban_rural != "Any":
+            query = query.or_(f"urban_rural.eq.Any,urban_rural.eq.{safe_or['urban_rural']}")
+        if safe_or.get("farmer_type") and farmer_type != "Any":
+            query = query.or_(f"farmer_type.eq.Any,farmer_type.eq.{safe_or['farmer_type']}")
+        if safe_or.get("occupation") and occupation != "Any":
+            query = query.or_(f"occupation.eq.Any,occupation.eq.{safe_or['occupation']}")
+        if safe_search:
             query = query.or_(
-                f"title.ilike.%{search}%,title_hi.ilike.%{search}%,"
-                f"department.ilike.%{search}%,department_hi.ilike.%{search}%"
+                f"title.ilike.%{safe_search}%,title_hi.ilike.%{safe_search}%,"
+                f"department.ilike.%{safe_search}%,department_hi.ilike.%{safe_search}%"
             )
 
         # Status filter (comma-separated: "open,closing_soon")

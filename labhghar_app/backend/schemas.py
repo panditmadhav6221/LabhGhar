@@ -438,6 +438,6 @@ class CertificateResponse(BaseModel):
 
 
 class CertificateBookmarkCreate(BaseModel):
-    user_id: str
+    user_id: Optional[str] = None
     certificate_id: str
 

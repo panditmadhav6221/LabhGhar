@@ -2,9 +2,10 @@ import logging
 import time
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from database import supabase
 from scrapers.schemes import scrape_schemes
+from auth.dependencies import require_admin
 
 logger = logging.getLogger("labhghar.routes.scraper")
 
@@ -29,7 +30,7 @@ def _log_scrape(source: str, status: str, items_count: int = 0, duration_ms: int
 
 
 @router.post("/schemes")
-def scrape_new_schemes():
+def scrape_new_schemes(_admin: dict = Depends(require_admin)):
     start = time.time()
     try:
         scraped = scrape_schemes(force=True)
@@ -103,7 +104,7 @@ def scrape_new_schemes():
 
 
 @router.post("/deactivate-expired")
-def deactivate_expired_schemes():
+def deactivate_expired_schemes(_admin: dict = Depends(require_admin)):
     try:
         result = supabase.table("schemes").select("id, title, official_link").eq("is_active", True).execute()
         deactivated = 0

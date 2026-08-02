@@ -5,6 +5,7 @@ from typing import Optional
 from database import supabase
 from auth.dependencies import optional_user, get_current_user
 from schemas import NearbyServiceResponse, CampResponse, ReviewCreate, ReviewResponse
+from scrapers.utils import safe_filter_value
 
 router = APIRouter(prefix="/api/nearby-services", tags=["Nearby Services"])
 
@@ -32,8 +33,9 @@ def list_services(
         query = query.eq("category", category)
     if state:
         query = query.eq("state", state)
-    if search:
-        query = query.or_(f"name.ilike.%{search}%,name_hi.ilike.%{search}%")
+    safe_search = safe_filter_value(search)
+    if safe_search:
+        query = query.or_(f"name.ilike.%{safe_search}%,name_hi.ilike.%{safe_search}%")
     
     result = query.execute()
     services = result.data or []
@@ -66,8 +68,12 @@ def list_services(
     response_data = []
     for s in services:
         sid = s["id"]
-        s_lat = float(s["latitude"])
-        s_lng = float(s["longitude"])
+        s_lat = s.get("latitude")
+        s_lng = s.get("longitude")
+        if s_lat is None or s_lng is None:
+            continue
+        s_lat = float(s_lat)
+        s_lng = float(s_lng)
         
         # Calculate distance
         dist = None

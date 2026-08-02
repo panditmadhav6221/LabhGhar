@@ -5,8 +5,9 @@ from passlib.context import CryptContext
 from pydantic import BaseModel
 from database import supabase
 from schemas import UserSignup, UserLogin, UserResponse, TokenResponse, PasswordReset, UpdateProfile, ChangePassword
-from auth.token_manager import token_manager
-from auth.dependencies import get_current_user, require_admin
+from backend.auth.token_manager import token_manager
+from backend.auth.dependencies import get_current_user, require_admin
+
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 

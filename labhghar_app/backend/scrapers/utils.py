@@ -1,5 +1,6 @@
 import time
 import logging
+import re
 import requests
 import urllib3
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -118,3 +119,16 @@ BOILERPLATE_KEYWORDS = (
 def is_boilerplate(text: str) -> bool:
     t = (text or "").lower()
     return len(t) < 10 or any(k in t for k in BOILERPLATE_KEYWORDS)
+
+
+SAFE_FILTER_RE = re.compile(r"^[A-Za-z0-9 _\-/]+$")
+
+
+def safe_filter_value(value) -> Optional[str]:
+    """Sanitize user input before embedding it in PostgREST filter strings."""
+    if value is None:
+        return None
+    value = str(value).strip()
+    if not value or not SAFE_FILTER_RE.match(value):
+        return None
+    return value

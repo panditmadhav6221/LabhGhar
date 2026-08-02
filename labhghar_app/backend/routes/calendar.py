@@ -3,6 +3,7 @@ from typing import Optional
 from datetime import date, datetime, timedelta
 from database import supabase
 from auth.dependencies import get_current_user, optional_user
+from scrapers.utils import safe_filter_value
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
 
@@ -88,10 +89,12 @@ def get_calendar_events(
     if status:
         statuses = [s.strip() for s in status.split(",")]
         query = query.in_("status", statuses)
-    if state:
-        query = query.or_(f"state.eq.{state},state.eq.national")
-    if search:
-        search_pattern = f"%{search}%"
+    safe_state = safe_filter_value(state)
+    safe_search = safe_filter_value(search)
+    if safe_state:
+        query = query.or_(f"state.eq.{safe_state},state.eq.national")
+    if safe_search:
+        search_pattern = f"%{safe_search}%"
         query = query.or_(
             f"title.ilike.{search_pattern},"
             f"title_hi.ilike.{search_pattern},"
@@ -205,8 +208,9 @@ def get_holidays(
         .lte("start_date", f"{yr}-12-31")
         .order("start_date", desc=False)
     )
-    if state:
-        query = query.or_(f"state.eq.{state},state.eq.national")
+    safe_state = safe_filter_value(state)
+    if safe_state:
+        query = query.or_(f"state.eq.{safe_state},state.eq.national")
     result = query.limit(50).execute()
     return {"events": result.data or [], "count": len(result.data or [])}
 
@@ -217,12 +221,15 @@ def search_events(
     current_user: dict = Depends(optional_user),
 ):
     today = str(date.today())
-    search_pattern = f"%{q}%"
+    safe_q = safe_filter_value(q)
+    if not safe_q:
+        return {"events": [], "count": 0}
+    search_pattern = f"%{safe_q}%"
     result = (
         supabase.table("calendar_events")
         .select("*")
         .eq("is_active", True)
-        .gte("end_date", today).or_("end_date.is.null")
+        .or_(f"end_date.gte.{today},end_date.is.null")
         .or_(
             f"title.ilike.{search_pattern},"
             f"title_hi.ilike.{search_pattern},"

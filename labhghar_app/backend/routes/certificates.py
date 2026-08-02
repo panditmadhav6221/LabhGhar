@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from database import supabase
 from auth.dependencies import get_current_user, optional_user
 from schemas import CertificateResponse, CertificateBookmarkCreate
+from scrapers.utils import safe_filter_value
 from typing import Optional, List
 import traceback
 
@@ -64,8 +65,9 @@ def list_certificates(
         if category:
             query = query.eq("category", category)
 
-        if search:
-            query = query.or_(f"name.ilike.%{search}%,name_hi.ilike.%{search}%")
+        safe_search = safe_filter_value(search)
+        if safe_search:
+            query = query.or_(f"name.ilike.%{safe_search}%,name_hi.ilike.%{safe_search}%")
 
         result = query.order("name").execute()
         certs = result.data or []
@@ -119,10 +121,13 @@ def get_certificate(certificate_id: str, user_id: Optional[str] = Query(None)):
 
 
 @router.post("/bookmarks")
-def toggle_bookmark(payload: CertificateBookmarkCreate):
+def toggle_bookmark(
+    payload: CertificateBookmarkCreate,
+    current_user: dict = Depends(get_current_user),
+):
     """Toggle bookmark for a certificate."""
     try:
-        user_id = payload.user_id
+        user_id = current_user["id"]
 
         existing = supabase.table("certificate_bookmarks").select("id").eq("user_id", user_id).eq("certificate_id", payload.certificate_id).execute()
 
@@ -142,9 +147,10 @@ def toggle_bookmark(payload: CertificateBookmarkCreate):
 
 
 @router.get("/user/bookmarks")
-def get_bookmarks(user_id: str = Query(...)):
-    """Get all bookmarked certificates for a user."""
+def get_bookmarks(current_user: dict = Depends(get_current_user)):
+    """Get all bookmarked certificates for the current user."""
     try:
+        user_id = current_user["id"]
         bm = supabase.table("certificate_bookmarks").select("certificate_id, created_at").eq("user_id", user_id).execute()
         bookmarks = bm.data or []
 
@@ -164,8 +170,11 @@ def get_bookmarks(user_id: str = Query(...)):
 def search_certificates(query: str):
     """Search certificates by name."""
     try:
+        safe_query = safe_filter_value(query)
+        if not safe_query:
+            return []
         result = supabase.table("certificates").select("*").eq("status", "active").or_(
-            f"name.ilike.%{query}%,name_hi.ilike.%{query}%,description.ilike.%{query}%"
+            f"name.ilike.%{safe_query}%,name_hi.ilike.%{safe_query}%,description.ilike.%{safe_query}%"
         ).execute()
         certs = result.data or []
         return [_cert_from_row(c) for c in certs]

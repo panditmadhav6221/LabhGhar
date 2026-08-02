@@ -28,8 +28,8 @@ def claim_referral(data: dict = Body(...), current_user: dict = Depends(get_curr
         return {"success": False, "error": "Invalid code"}
     if referrer.data[0]["user_id"] == current_user["id"]:
         return {"success": False, "error": "Cannot refer yourself"}
-    new_count = referrer.data[0]["referral_count"] + 1
-    rewards = referrer.data[0].get("rewards", [])
+    new_count = (referrer.data[0].get("referral_count") or 0) + 1
+    rewards = referrer.data[0].get("rewards") or []
     if new_count == 1: rewards.append({"reward": "Premium Access 1 Week", "status": "Claimed"})
     elif new_count == 5: rewards.append({"reward": "Premium Access 1 Month", "status": "Claimed"})
     elif new_count == 10: rewards.append({"reward": "Premium Access 3 Months", "status": "Claimed"})

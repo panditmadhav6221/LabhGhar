@@ -16,7 +16,8 @@ def parse_rss_feed(url: str, source_name: str, max_items: int = 20) -> List[Dict
 
     items = []
     try:
-        root = ET.fromstring(resp.text)
+        xml_text = resp.content.decode("utf-8", errors="replace").lstrip("\ufeff")
+        root = ET.fromstring(xml_text)
         channel = root.find("channel")
         if channel is None:
             logger.warning(f"[{source_name}] No <channel> found in RSS")

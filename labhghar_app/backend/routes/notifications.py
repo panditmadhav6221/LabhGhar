@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from typing import Optional
 from datetime import datetime
 from database import supabase
-from auth.dependencies import get_current_user, optional_user
+from auth.dependencies import get_current_user, optional_user, require_admin
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -82,7 +82,7 @@ def register_push_token(
 
 
 @router.post("/auto-generate")
-def auto_generate_notifications():
+def auto_generate_notifications(_admin: dict = Depends(require_admin)):
     try:
         schemes = (
             supabase.table("schemes")

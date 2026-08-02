@@ -178,14 +178,6 @@ def get_exam_categories():
     return list(EXAM_DATABASE.values())
 
 
-@router.get("/{category}")
-def get_exams_by_category(category: str):
-    cat = EXAM_DATABASE.get(category)
-    if not cat:
-        return {"error": "Category not found"}
-    return cat
-
-
 @router.get("/results/list")
 def get_results(
     category: Optional[str] = Query(None),
@@ -293,6 +285,14 @@ def search_exams(q: str = Query(...)):
             results.append({"type": "admit_card", **c})
 
     return results
+
+
+@router.get("/{category}")
+def get_exams_by_category(category: str):
+    cat = EXAM_DATABASE.get(category)
+    if not cat:
+        return {"error": "Category not found"}
+    return cat
 
 
 def _get_exam_category(exam_id: str) -> str:

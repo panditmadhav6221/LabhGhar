@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from database import supabase
 from auth.dependencies import get_current_user, optional_user
 from schemas import ScholarshipResponse, ScholarshipBookmarkCreate, ScholarshipProgressUpdate, ScholarshipProfileUpdate, ScholarshipReminderCreate
+from scrapers.utils import safe_filter_value
 from typing import Optional, List
 from datetime import date, datetime
 import traceback
@@ -103,24 +104,27 @@ def list_scholarships(
 ):
     query = supabase.table("scholarships").select("*").eq("is_active", True)
 
-    if category and category != "All":
-        query = query.eq("category", category)
-    if state and state != "All India":
-        query = query.or_(f"state.eq.All India,state.eq.{state}")
-    if education_level:
-        query = query.eq("education_level", education_level)
+    safe_state = safe_filter_value(state)
+    safe_gender = safe_filter_value(gender)
+    safe_search = safe_filter_value(search)
+    safe_education = safe_filter_value(education_level)
+
+    if safe_state and state != "All India":
+        query = query.or_(f"state.eq.All India,state.eq.{safe_state}")
+    if safe_education:
+        query = query.eq("education_level", safe_education)
     if course:
         query = query.ilike("course", f"%{course}%")
-    if gender and gender != "All":
-        query = query.or_(f"gender.eq.All,gender.eq.{gender}")
+    if safe_gender and gender != "All":
+        query = query.or_(f"gender.eq.All,gender.eq.{safe_gender}")
     if scholarship_type and scholarship_type != "All":
         query = query.eq("scholarship_type", scholarship_type)
     if status:
         query = query.eq("status", status)
-    if search:
+    if safe_search:
         query = query.or_(
-            f"name_en.ilike.%{search}%,name_hi.ilike.%{search}%,"
-            f"provider_en.ilike.%{search}%,provider_hi.ilike.%{search}%"
+            f"name_en.ilike.%{safe_search}%,name_hi.ilike.%{safe_search}%,"
+            f"provider_en.ilike.%{safe_search}%,provider_hi.ilike.%{safe_search}%"
         )
 
     if sort == "amount_high":
@@ -293,16 +297,17 @@ def toggle_apply(scholarship_id: int, current_user: dict = Depends(get_current_u
         new_applied = not existing.data[0]["applied"]
         supabase.table("scholarship_applications").update({
             "applied": new_applied,
-            "applied_date": "now()" if new_applied else None
+            "applied_date": datetime.now().date().isoformat() if new_applied else None
         }).eq("id", existing.data[0]["id"]).execute()
     else:
         supabase.table("scholarship_applications").insert({
             "user_id": current_user["id"],
             "scholarship_id": scholarship_id,
             "applied": True,
-            "applied_date": "now()"
+            "applied_date": datetime.now().date().isoformat()
         }).execute()
-    return {"success": True, "applied": True}
+        new_applied = True
+    return {"success": True, "applied": new_applied}
 
 
 # ---- Bookmark endpoints ----
@@ -370,7 +375,7 @@ def list_progress(current_user: dict = Depends(get_current_user)):
 def upsert_progress(data: ScholarshipProgressUpdate, current_user: dict = Depends(get_current_user)):
     existing = supabase.table("scholarship_progress").select("id").eq("user_id", current_user["id"]).eq("scholarship_id", data.scholarship_id).execute()
 
-    update_data = {"updated_at": "now()"}
+    update_data = {"updated_at": datetime.now().isoformat()}
     if data.status is not None:
         update_data["status"] = data.status
     if data.documents_ready is not None:
@@ -413,7 +418,7 @@ def get_profile(current_user: dict = Depends(get_current_user)):
 def upsert_profile(data: ScholarshipProfileUpdate, current_user: dict = Depends(get_current_user)):
     existing = supabase.table("scholarship_profiles").select("id").eq("user_id", current_user["id"]).execute()
 
-    update_data = {"updated_at": "now()"}
+    update_data = {"updated_at": datetime.now().isoformat()}
     for field in ["state", "category", "gender", "annual_income", "education_level", "course", "academic_year", "college_type", "disability_status"]:
         val = getattr(data, field, None)
         if val is not None:
@@ -519,7 +524,7 @@ def create_scholarship(data: dict, current_user: dict = Depends(get_current_user
 def update_scholarship(scholarship_id: int, data: dict, current_user: dict = Depends(get_current_user)):
     if current_user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Admin access required")
-    data["last_updated_at"] = "now()"
+    data["last_updated_at"] = datetime.now().isoformat()
     supabase.table("scholarships").update(data).eq("id", scholarship_id).execute()
     return {"success": True}
 

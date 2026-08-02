@@ -4,8 +4,9 @@ from datetime import datetime
 from typing import List, Dict, Optional
 
 from bs4 import BeautifulSoup
-from scrapers.utils import safe_request, run_parallel, dedup_updates
+from scrapers.utils import safe_request, run_parallel, dedup_updates, is_boilerplate
 from scrapers.rss_parser import parse_pib_rss, parse_upsc_rss
+from scrapers.calendar_events import SSC_CALENDAR_2026_27, SSC_CALENDAR_URL, _parse_date
 
 logger = logging.getLogger("labhghar.scraper.updates")
 
@@ -54,40 +55,37 @@ def _make_update(text: str, link: str, source: str, base_url: str) -> Dict:
 
 def scrape_ssc_updates() -> List[Dict]:
     updates = []
-    resp = safe_request("https://ssc.nic.in")
-    if not resp:
-        return updates
-    try:
-        soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li, .row, tr, .news-item, a[href]"):
-            text = item.get_text(strip=True)
-            if not text or len(text) < 15:
-                continue
-            link = item.get("href", "") if item.name == "a" else ""
-            update = _make_update(text, link, "SSC", "https://ssc.nic.in")
-            if update:
-                updates.append(update)
-        return updates[:10]
-    except Exception as e:
-        logger.error(f"[SSC] Parse error: {e}")
-        return updates
+    for title, notif_date, exam_start, description in SSC_CALENDAR_2026_27:
+        updates.append({
+            "type": "exam",
+            "title_hi": title[:120],
+            "title_en": title[:120],
+            "desc_hi": f"SSC ne {description[:80]} ki jaankari jaari ki hai.",
+            "desc_en": f"SSC has released: {description[:80]}",
+            "link": SSC_CALENDAR_URL,
+            "source": "SSC",
+            "icon": "school",
+            "color": "#9C27B0",
+            "date": exam_start or notif_date,
+        })
+    return updates[:10]
 
 
 def scrape_upsc_updates() -> List[Dict]:
     updates = []
-    resp = safe_request("https://upsc.gov.in/latest-updates")
-    if not resp:
-        resp = safe_request("https://upsc.gov.in")
+    resp = safe_request("https://www.upsc.gov.in/whats-new")
     if not resp:
         return updates
     try:
         soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li a, .view-content a, .views-row a, tr a, .news a"):
+        for item in soup.select(".view-content a"):
             text = item.get_text(strip=True)
-            if not text or len(text) < 15:
+            if not text or len(text) < 15 or is_boilerplate(text):
                 continue
             link = item.get("href", "")
-            update = _make_update(text, link, "UPSC", "https://upsc.gov.in")
+            if link and not link.startswith("http"):
+                link = "https://www.upsc.gov.in" + (link if link.startswith("/") else "/" + link)
+            update = _make_update(text, link, "UPSC", "https://www.upsc.gov.in")
             if update:
                 updates.append(update)
         return updates[:10]
@@ -98,21 +96,44 @@ def scrape_upsc_updates() -> List[Dict]:
 
 def scrape_rrb_updates() -> List[Dict]:
     updates = []
-    resp = safe_request("https://indianrailways.gov.in/railwayboard/view_section.jsp?lang=0&id=0,1,304,366,554,1740")
+    resp = safe_request("https://rrbbbs.gov.in/notice.php/scheduledprograms.php")
     if not resp:
-        resp = safe_request("https://indianrailways.gov.in")
+        resp = safe_request("https://rrbbbs.gov.in/")
     if not resp:
         return updates
     try:
         soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li, .news-item, .row, a[href]"):
-            text = item.get_text(strip=True)
-            if not text or len(text) < 15:
+        for row in soup.select("table tr"):
+            cells = row.find_all("td")
+            if len(cells) < 3:
                 continue
-            link = item.get("href", "") if item.name == "a" else ""
-            update = _make_update(text, link, "RRB", "https://indianrailways.gov.in")
-            if update:
-                updates.append(update)
+            date_text = cells[0].get_text(strip=True)
+            text = cells[1].get_text(" ", strip=True)
+            if not date_text or not text or len(text) < 10 or is_boilerplate(text):
+                continue
+            link = ""
+            for a in cells[2].find_all("a"):
+                link = a.get("href", "")
+                break
+            if link and link.startswith("javascript"):
+                link = ""
+            if link and not link.startswith("http"):
+                link = "https://rrbbbs.gov.in/" + link.lstrip("/")
+            update = _make_update(f"{text} {date_text}", link, "RRB", "https://rrbbbs.gov.in")
+            if not update:
+                update = {
+                    "type": "exam",
+                    "title_hi": text[:120],
+                    "title_en": text[:120],
+                    "desc_hi": f"RRB ne {text[:80]} ki jaankari jaari ki hai.",
+                    "desc_en": f"RRB has released: {text[:80]}",
+                    "link": link or "https://rrbbbs.gov.in",
+                    "source": "RRB",
+                    "icon": "school",
+                    "color": "#9C27B0",
+                    "date": _parse_date(date_text) or datetime.now().strftime("%Y-%m-%d"),
+                }
+            updates.append(update)
         return updates[:10]
     except Exception as e:
         logger.error(f"[RRB] Parse error: {e}")
@@ -121,17 +142,20 @@ def scrape_rrb_updates() -> List[Dict]:
 
 def scrape_ibps_updates() -> List[Dict]:
     updates = []
-    resp = safe_request("https://ibps.in")
+    resp = safe_request("https://www.ibps.in/")
     if not resp:
         return updates
     try:
         soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li, .news, .latest-updates a, a[href]"):
-            text = item.get_text(strip=True)
-            if not text or len(text) < 15:
+        for card in soup.select(".custom-card"):
+            a = card.select_one("a")
+            text = card.get_text(" ", strip=True)
+            if not text or len(text) < 10 or is_boilerplate(text):
                 continue
-            link = item.get("href", "") if item.name == "a" else ""
-            update = _make_update(text, link, "IBPS", "https://ibps.in")
+            link = a.get("href", "") if a else ""
+            if link and not link.startswith("http"):
+                link = "https://www.ibps.in" + link
+            update = _make_update(text, link, "IBPS", "https://www.ibps.in")
             if update:
                 updates.append(update)
         return updates[:10]
@@ -142,19 +166,41 @@ def scrape_ibps_updates() -> List[Dict]:
 
 def scrape_nta_updates() -> List[Dict]:
     updates = []
-    resp = safe_request("https://nta.ac.in")
+    resp = safe_request("https://www.nta.ac.in/NoticeBoardArchive")
     if not resp:
         return updates
     try:
         soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li, .news a, a[href]"):
-            text = item.get_text(strip=True)
-            if not text or len(text) < 15:
+        for row in soup.select("table tr")[1:]:
+            cells = row.find_all("td")
+            if len(cells) < 3:
                 continue
-            link = item.get("href", "") if item.name == "a" else ""
-            update = _make_update(text, link, "NTA", "https://nta.ac.in")
-            if update:
-                updates.append(update)
+            text = cells[1].get_text(" ", strip=True)
+            if not text or len(text) < 10 or is_boilerplate(text):
+                continue
+            link = ""
+            for a in cells[2].find_all("a"):
+                link = a.get("href", "")
+                break
+            if link and link.startswith("javascript"):
+                link = ""
+            if link and not link.startswith("http"):
+                link = "https://www.nta.ac.in/" + link.lstrip("/")
+            update = _make_update(text, link, "NTA", "https://www.nta.ac.in")
+            if not update:
+                update = {
+                    "type": "exam",
+                    "title_hi": text[:120],
+                    "title_en": text[:120],
+                    "desc_hi": f"NTA ne {text[:80]} ki jaankari jaari ki hai.",
+                    "desc_en": f"NTA has released: {text[:80]}",
+                    "link": link or "https://www.nta.ac.in",
+                    "source": "NTA",
+                    "icon": "school",
+                    "color": "#9C27B0",
+                    "date": datetime.now().strftime("%Y-%m-%d"),
+                }
+            updates.append(update)
         return updates[:10]
     except Exception as e:
         logger.error(f"[NTA] Parse error: {e}")
@@ -163,16 +209,14 @@ def scrape_nta_updates() -> List[Dict]:
 
 def scrape_sbi_updates() -> List[Dict]:
     updates = []
-    resp = safe_request("https://sbi.co.in/web/important-links/important-links")
-    if not resp:
-        resp = safe_request("https://sbi.co.in")
+    resp = safe_request("https://sbi.co.in")
     if not resp:
         return updates
     try:
         soup = BeautifulSoup(resp.text, "html.parser")
         for item in soup.select("li, a[href], .news a"):
             text = item.get_text(strip=True)
-            if not text or len(text) < 15:
+            if not text or len(text) < 15 or is_boilerplate(text):
                 continue
             link = item.get("href", "") if item.name == "a" else ""
             update = _make_update(text, link, "SBI", "https://sbi.co.in")
@@ -186,14 +230,14 @@ def scrape_sbi_updates() -> List[Dict]:
 
 def scrape_bpsc_updates() -> List[Dict]:
     updates = []
-    resp = safe_request("https://bpsc.bih.nic.in")
+    resp = safe_request("https://bpsc.bih.nic.in", timeout=10, retries=2)
     if not resp:
         return updates
     try:
         soup = BeautifulSoup(resp.text, "html.parser")
         for item in soup.select("li, a[href], .news a, .marquee a"):
             text = item.get_text(strip=True)
-            if not text or len(text) < 15:
+            if not text or len(text) < 15 or is_boilerplate(text):
                 continue
             link = item.get("href", "") if item.name == "a" else ""
             update = _make_update(text, link, "BPSC", "https://bpsc.bih.nic.in")
@@ -206,24 +250,9 @@ def scrape_bpsc_updates() -> List[Dict]:
 
 
 def scrape_cbse_updates() -> List[Dict]:
-    updates = []
-    resp = safe_request("https://cbse.gov.in")
-    if not resp:
-        return updates
-    try:
-        soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li, a[href], .news a"):
-            text = item.get_text(strip=True)
-            if not text or len(text) < 15:
-                continue
-            link = item.get("href", "") if item.name == "a" else ""
-            update = _make_update(text, link, "CBSE", "https://cbse.gov.in")
-            if update:
-                updates.append(update)
-        return updates[:8]
-    except Exception as e:
-        logger.error(f"[CBSE] Parse error: {e}")
-        return updates
+    # CBSE website is currently unreliable (returns errors/garbled pages).
+    # Return empty list instead of junk; CBSE news is covered by PIB/UPSC RSS.
+    return []
 
 
 def scrape_pib_rss_updates() -> List[Dict]:
@@ -294,7 +323,7 @@ def scrape_govt_updates(force: bool = False) -> List[Dict]:
 
     tasks = [
         ("PIB_RSS", scrape_pib_rss_updates),
-        ("UPSC_RSS", scrape_upsc_rss_updates),
+        ("UPSC", scrape_upsc_updates),
         ("SSC", scrape_ssc_updates),
         ("RRB", scrape_rrb_updates),
         ("IBPS", scrape_ibps_updates),

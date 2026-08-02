@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Optional
+from datetime import datetime
 from database import supabase
 from auth.dependencies import get_current_user
 
@@ -36,7 +37,7 @@ def add_application(data: ApplicationCreate, current_user: dict = Depends(get_cu
 @router.put("/{app_id}")
 def update_application(app_id: str, data: ApplicationUpdate, current_user: dict = Depends(get_current_user)):
     updates = {k: v for k, v in data.dict().items() if v is not None}
-    updates["last_updated"] = "now()"
+    updates["last_updated"] = datetime.now().isoformat()
     result = supabase.table("application_tracking").update(updates).eq("id", app_id).eq("user_id", current_user["id"]).execute()
     return {"success": True}
 

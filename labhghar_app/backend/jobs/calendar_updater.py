@@ -74,6 +74,8 @@ def update_event_statuses():
             supabase.table("calendar_events")
             .update({"status": "open"})
             .lte("start_date", today_str)
+            .neq("status", "closing_soon")
+            .neq("status", "completed")
             .eq("is_active", True)
             .execute()
         )
