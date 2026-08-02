@@ -5,7 +5,7 @@ from datetime import datetime, date, timedelta
 from typing import List, Dict, Optional
 
 from bs4 import BeautifulSoup
-from scrapers.utils import safe_request, run_parallel
+from scrapers.utils import safe_request, run_parallel, is_boilerplate
 
 logger = logging.getLogger("labhghar.scraper.calendar")
 
@@ -77,40 +77,54 @@ def _parse_date(text: str) -> Optional[str]:
     return None
 
 
+SSC_CALENDAR_2026_27 = [
+    ("ASO Grade LDCE 2025", "2026-03-16", "2026-05-01",
+     "Departmental examination for ASO Grade (LDCE)"),
+    ("Combined Graduate Level (CGL) Examination 2026", "2026-03-31", "2026-05-01",
+     "CGL Tier-I notification and exam schedule"),
+    ("Selection Posts Examination 2026", "2026-03-31", "2026-05-01",
+     "Selection Posts (Phase XII) notification and exam schedule"),
+    ("Junior Engineer (Civil/Electrical/Mechanical) Examination 2026", "2026-03-31", "2026-05-01",
+     "JE Paper-I notification and exam schedule"),
+    ("Combined Higher Secondary Level (CHSL) Examination 2026", "2026-04-30", "2026-07-01",
+     "CHSL Tier-I notification and exam schedule"),
+    ("Stenographer Grade C & D Examination 2026", "2026-04-30", "2026-08-01",
+     "Stenographer Grade C/D notification and exam schedule"),
+    ("Sub-Inspector in Delhi Police and CAPFs Examination 2026", "2026-05-31", None,
+     "SI Delhi Police/CAPFs notification"),
+    ("MTS (Non-Technical Staff) Examination 2026", "2026-06-30", None,
+     "MTS examination notification"),
+    ("Constable (GD) in CAPFs, SSF and Assam Rifles 2026", "2026-09-30", "2026-10-01",
+     "Constable GD notification and exam schedule"),
+]
+
+SSC_CALENDAR_URL = "https://ssc.gov.in/for-candidates/examination-calendar"
+
+
 def scrape_ssc_calendar() -> List[Dict]:
     events = []
-    resp = safe_request("https://ssc.nic.in/SSCFileServer/Portal/ForApplicant/ExamCalendar.html")
-    if not resp:
-        resp = safe_request("https://ssc.nic.in")
-    if not resp:
-        return events
-    try:
-        soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li a, tr a, .news a, a[href]"):
-            text = item.get_text(strip=True)
-            if not text or len(text) < 10:
-                continue
-            link = item.get("href", "")
-            if link and not link.startswith("http"):
-                link = "https://ssc.nic.in" + link
-            event_date = _parse_date(text)
-            events.append({
-                "title": text[:120],
-                "title_hi": text[:120],
-                "description": f"SSC exam: {text[:100]}",
-                "description_hi": f"SSC परीक्षा: {text[:100]}",
-                "start_date": event_date or str(date.today() + timedelta(days=30)),
-                "end_date": event_date,
-                "event_type": "exam",
-                "source": "SSC",
-                "link": link or "https://ssc.nic.in",
-                "category": "Exam",
-                "status": "upcoming",
-            })
-        return events[:10]
-    except Exception as e:
-        logger.error(f"[SSC Calendar] Parse error: {e}")
-        return events
+    today = date.today()
+    for title, notif_date, exam_start, description in SSC_CALENDAR_2026_27:
+        try:
+            anchor = date.fromisoformat(exam_start) if exam_start else date.fromisoformat(notif_date)
+        except (ValueError, TypeError):
+            continue
+        if anchor < today - timedelta(days=90):
+            continue
+        events.append({
+            "title": title,
+            "title_hi": title,
+            "description": f"SSC exam: {description}. Notification on {notif_date}.",
+            "description_hi": f"SSC परीक्षा: {description}। अधिसूचना {notif_date}।",
+            "start_date": (exam_start or notif_date),
+            "end_date": exam_start,
+            "event_type": "exam",
+            "source": "SSC",
+            "link": SSC_CALENDAR_URL,
+            "category": "Exam",
+            "status": "upcoming",
+        })
+    return events
 
 
 def scrape_upsc_calendar() -> List[Dict]:
@@ -122,9 +136,9 @@ def scrape_upsc_calendar() -> List[Dict]:
         return events
     try:
         soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li a, tr a, .view-content a, a[href]"):
+        for item in soup.select(".view-content a"):
             text = item.get_text(strip=True)
-            if not text or len(text) < 10:
+            if is_boilerplate(text):
                 continue
             link = item.get("href", "")
             if link and not link.startswith("http"):
@@ -151,21 +165,26 @@ def scrape_upsc_calendar() -> List[Dict]:
 
 def scrape_ibps_calendar() -> List[Dict]:
     events = []
-    resp = safe_request("https://www.ibps.in/notification-exam-schedule/")
-    if not resp:
-        resp = safe_request("https://ibps.in")
+    resp = safe_request("https://www.ibps.in/")
     if not resp:
         return events
     try:
         soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li a, .news a, a[href]"):
-            text = item.get_text(strip=True)
-            if not text or len(text) < 10:
+        for card in soup.select(".custom-card"):
+            a = card.select_one("a")
+            if not a:
                 continue
-            link = item.get("href", "")
+            text = a.get_text(" ", strip=True)
+            if not text or len(text) < 5:
+                continue
+            link = a.get("href", "")
             if link and not link.startswith("http"):
-                link = "https://ibps.in" + link
-            event_date = _parse_date(text)
+                link = "https://www.ibps.in" + link
+            date_el = card.select_one(".crpdate")
+            date_text = ""
+            if date_el:
+                date_text = re.sub(r"(?i)posted\s*on", "", date_el.get_text(strip=True)).replace(",", "")
+            event_date = _parse_date(date_text)
             events.append({
                 "title": text[:120],
                 "title_hi": text[:120],
@@ -175,10 +194,32 @@ def scrape_ibps_calendar() -> List[Dict]:
                 "end_date": event_date,
                 "event_type": "exam",
                 "source": "IBPS",
-                "link": link or "https://ibps.in",
+                "link": link or "https://www.ibps.in",
                 "category": "Exam",
                 "status": "upcoming",
             })
+        if not events:
+            for item in soup.select("li a, .news a, a[href]"):
+                text = item.get_text(strip=True)
+                if not text or len(text) < 10:
+                    continue
+                link = item.get("href", "")
+                if link and not link.startswith("http"):
+                    link = "https://www.ibps.in" + link
+                event_date = _parse_date(text)
+                events.append({
+                    "title": text[:120],
+                    "title_hi": text[:120],
+                    "description": f"IBPS exam: {text[:100]}",
+                    "description_hi": f"IBPS परीक्षा: {text[:100]}",
+                    "start_date": event_date or str(date.today() + timedelta(days=30)),
+                    "end_date": event_date,
+                    "event_type": "exam",
+                    "source": "IBPS",
+                    "link": link or "https://www.ibps.in",
+                    "category": "Exam",
+                    "status": "upcoming",
+                })
         return events[:8]
     except Exception as e:
         logger.error(f"[IBPS Calendar] Parse error: {e}")
@@ -187,56 +228,77 @@ def scrape_ibps_calendar() -> List[Dict]:
 
 def scrape_rrb_calendar() -> List[Dict]:
     events = []
-    resp = safe_request("https://indianrailways.gov.in/railwayboard/view_section.jsp?lang=0&id=0,1,304,366,554,1740")
-    if not resp:
-        resp = safe_request("https://indianrailways.gov.in")
-    if not resp:
-        return events
-    try:
-        soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li a, .news a, a[href]"):
-            text = item.get_text(strip=True)
-            if not text or len(text) < 10:
-                continue
-            link = item.get("href", "")
-            if link and not link.startswith("http"):
-                link = "https://indianrailways.gov.in" + link
-            event_date = _parse_date(text)
-            events.append({
-                "title": text[:120],
-                "title_hi": text[:120],
-                "description": f"RRB exam: {text[:100]}",
-                "description_hi": f"RRB परीक्षा: {text[:100]}",
-                "start_date": event_date or str(date.today() + timedelta(days=30)),
-                "end_date": event_date,
-                "event_type": "exam",
-                "source": "RRB",
-                "link": link or "https://indianrailways.gov.in",
-                "category": "Exam",
-                "status": "upcoming",
-            })
-        return events[:8]
-    except Exception as e:
-        logger.error(f"[RRB Calendar] Parse error: {e}")
-        return events
+    urls = [
+        "https://rrbbbs.gov.in/notice.php/scheduledprograms.php",
+        "https://rrbbbs.gov.in/",
+    ]
+    for url in urls:
+        resp = safe_request(url)
+        if not resp:
+            continue
+        try:
+            soup = BeautifulSoup(resp.text, "html.parser")
+            for row in soup.select("table tr"):
+                cells = row.find_all("td")
+                if len(cells) < 3:
+                    continue
+                date_text = cells[0].get_text(strip=True)
+                text = cells[1].get_text(" ", strip=True)
+                event_date = _parse_date(date_text)
+                if not event_date or not text or len(text) < 10:
+                    continue
+                link = ""
+                for a in cells[2].find_all("a"):
+                    link = a.get("href", "")
+                    break
+                if link and not link.startswith("http"):
+                    link = "https://rrbbbs.gov.in/" + link.lstrip("/")
+                events.append({
+                    "title": text[:120],
+                    "title_hi": text[:120],
+                    "description": f"RRB exam: {text[:100]}",
+                    "description_hi": f"RRB परीक्षा: {text[:100]}",
+                    "start_date": event_date,
+                    "end_date": event_date,
+                    "event_type": "exam",
+                    "source": "RRB",
+                    "link": link or "https://rrbbbs.gov.in",
+                    "category": "Exam",
+                    "status": "upcoming",
+                })
+            if events:
+                break
+        except Exception as e:
+            logger.error(f"[RRB Calendar] Parse error: {e}")
+    return events[:8]
 
 
 def scrape_nta_calendar() -> List[Dict]:
     events = []
-    resp = safe_request("https://www.nta.ac.in/ExamSchedule")
+    resp = safe_request("https://www.nta.ac.in/NoticeBoardArchive")
     if not resp:
-        resp = safe_request("https://nta.ac.in")
+        resp = safe_request("https://www.nta.ac.in")
     if not resp:
         return events
     try:
         soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li a, .news a, a[href]"):
-            text = item.get_text(strip=True)
+        rows = soup.select("table tr")
+        for row in rows[1:]:
+            cells = row.find_all("td")
+            if len(cells) < 2:
+                continue
+            text = cells[1].get_text(" ", strip=True)
             if not text or len(text) < 10:
                 continue
-            link = item.get("href", "")
+            link = ""
+            if len(cells) >= 3:
+                a = cells[2].find("a") or cells[1].find("a")
+                if a:
+                    link = a.get("href", "")
+            elif cells[1].find("a"):
+                link = cells[1].find("a").get("href", "")
             if link and not link.startswith("http"):
-                link = "https://nta.ac.in" + link
+                link = "https://www.nta.ac.in" + link
             event_date = _parse_date(text)
             events.append({
                 "title": text[:120],
@@ -247,7 +309,7 @@ def scrape_nta_calendar() -> List[Dict]:
                 "end_date": event_date,
                 "event_type": "exam",
                 "source": "NTA",
-                "link": link or "https://nta.ac.in",
+                "link": link or "https://www.nta.ac.in",
                 "category": "Exam",
                 "status": "upcoming",
             })
@@ -259,32 +321,30 @@ def scrape_nta_calendar() -> List[Dict]:
 
 def scrape_board_results() -> List[Dict]:
     events = []
-    resp = safe_request("https://results.gov.in/")
-    if not resp:
-        resp = safe_request("https://results.indiaresults.com/")
+    resp = safe_request("https://www.upsc.gov.in/whats-new")
     if not resp:
         return events
     try:
         soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li a, .result-item a, a[href]"):
+        for item in soup.select(".view-content a"):
             text = item.get_text(strip=True)
             if not text or len(text) < 10:
                 continue
+            if "result" not in text.lower():
+                continue
             link = item.get("href", "")
             if link and not link.startswith("http"):
-                base = "https://results.gov.in" if "results.gov.in" in (resp.url or "") else "https://results.indiaresults.com"
-                link = base + link
-            event_date = _parse_date(text)
+                link = "https://www.upsc.gov.in/" + link.lstrip("/")
             events.append({
                 "title": text[:120],
                 "title_hi": text[:120],
-                "description": f"Board result: {text[:100]}",
-                "description_hi": f"बोर्ड परिणाम: {text[:100]}",
-                "start_date": event_date or str(date.today()),
-                "end_date": event_date,
+                "description": f"Result announcement: {text[:100]}",
+                "description_hi": f"परिणाम घोषणा: {text[:100]}",
+                "start_date": str(date.today()),
+                "end_date": None,
                 "event_type": "result",
-                "source": "Board",
-                "link": link or "https://results.gov.in",
+                "source": "UPSC",
+                "link": link or "https://www.upsc.gov.in/whats-new",
                 "category": "Result",
                 "status": "open",
             })

@@ -5,7 +5,7 @@ from datetime import datetime, date
 from typing import List, Dict, Optional
 
 from bs4 import BeautifulSoup
-from scrapers.utils import safe_request, run_parallel
+from scrapers.utils import safe_request, run_parallel, is_boilerplate
 from scrapers.nrega_api import fetch_nrega_schemes
 
 logger = logging.getLogger("labhghar.scraper.schemes")
@@ -88,8 +88,8 @@ def _clean_text(text: str) -> str:
 def scrape_india_gov_schemes() -> List[Dict]:
     schemes = []
     urls = [
-        "https://www.india.gov.in/schemes",
         "https://www.india.gov.in/my-government/schemes",
+        "https://www.india.gov.in/schemes",
     ]
     for url in urls:
         resp = safe_request(url)
@@ -99,11 +99,13 @@ def scrape_india_gov_schemes() -> List[Dict]:
             soup = BeautifulSoup(resp.text, "html.parser")
             for item in soup.select("li a, .views-row a, .scheme-item a, a[href*='scheme']"):
                 text = item.get_text(strip=True)
-                if not text or len(text) < 10:
+                if is_boilerplate(text):
                     continue
                 link = item.get("href", "")
                 if link and not link.startswith("http"):
                     link = "https://www.india.gov.in" + link
+                if not link or link.startswith("javascript"):
+                    continue
                 schemes.append({
                     "title": _clean_text(text),
                     "title_hi": _clean_text(text),
@@ -145,18 +147,23 @@ def scrape_india_gov_schemes() -> List[Dict]:
 
 def scrape_pib_schemes() -> List[Dict]:
     schemes = []
-    resp = safe_request("https://pib.gov.in/allRel.aspx")
+    resp = safe_request("https://pib.gov.in/AllRelease.aspx?release=all")
     if not resp:
         return schemes
     try:
         soup = BeautifulSoup(resp.text, "html.parser")
-        for item in soup.select("li a, .news a, a[href]"):
+        for item in soup.select("ul.num li a[href*='PRID=']"):
             text = item.get_text(strip=True)
-            if not text or len(text) < 10:
+            if is_boilerplate(text) or "योजना" not in text and "scheme" not in text.lower():
                 continue
             link = item.get("href", "")
             if link and not link.startswith("http"):
                 link = "https://pib.gov.in" + link
+            date_text = ""
+            span = item.find_next_sibling("span", class_="publishdatesmall")
+            if span:
+                date_text = re.sub(r"(?i)posted\s*on\s*:?", "", span.get_text(strip=True))
+            start_date = _parse_date_from_text(date_text) or str(date.today())
             schemes.append({
                 "title": _clean_text(text),
                 "title_hi": _clean_text(text),
@@ -168,7 +175,7 @@ def scrape_pib_schemes() -> List[Dict]:
                 "state": "national",
                 "official_link": link or "https://pib.gov.in",
                 "source": "pib.gov.in",
-                "start_date": str(date.today()),
+                "start_date": start_date,
                 "last_date_to_apply": None,
                 "max_age": 65,
                 "gender": "All",

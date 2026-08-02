@@ -1,8 +1,11 @@
 import time
 import logging
 import requests
+import urllib3
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List, Dict, Callable, Optional, Tuple
+
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 logger = logging.getLogger("labhghar.scraper")
 
@@ -40,7 +43,7 @@ def retry(max_attempts: int = 3, base_delay: float = 2.0, backoff: float = 2.0):
     return decorator
 
 
-def safe_request(url: str, timeout: int = 15, retries: int = 3) -> Optional[requests.Response]:
+def safe_request(url: str, timeout: int = 20, retries: int = 3) -> Optional[requests.Response]:
     for attempt in range(retries):
         try:
             resp = requests.get(url, headers=HEADERS, timeout=timeout, verify=False)
@@ -100,3 +103,18 @@ def dedup_updates(updates: List[Dict]) -> List[Dict]:
             seen.add(key)
             unique.append(u)
     return unique
+
+
+BOILERPLATE_KEYWORDS = (
+    "loading", "skip to", "screen reader", "content sources", "india portal 2.0",
+    "translationdisclaimer", "disclaimer", "contact us", "site map", "sitemap",
+    "privacy", "terms & conditions", "terms and conditions", "accessibility",
+    "frequently asked", "faqs", "about us", "about-us", "cookies", "visitor counter",
+    "last updated", "hyperlink", "copyright", "©", "हिन्दी", "स्क्रीन रीडर",
+    "के बारे में", "संपर्क", "गोपनीयता", "उपयोग संबंधी", "शर्तें",
+)
+
+
+def is_boilerplate(text: str) -> bool:
+    t = (text or "").lower()
+    return len(t) < 10 or any(k in t for k in BOILERPLATE_KEYWORDS)
