@@ -23,7 +23,7 @@ def get_current_user(
     result = supabase.table("users").select("*").eq("id", user_id).execute()
     if not result.data:
         raise HTTPException(status_code=404, detail="User nahi mila")
-    return {**result.data[0], "role": auth_data.get("role", "user")}
+    return {**result.data[0], "role": auth_data.get("role") or result.data[0].get("role") or "user"}
 
 
 def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
@@ -50,7 +50,7 @@ def optional_user(
         user_id = auth_data["user_id"]
         result = supabase.table("users").select("*").eq("id", user_id).execute()
         if result.data:
-            return {**result.data[0], "role": auth_data.get("role", "user")}
+            return {**result.data[0], "role": auth_data.get("role") or result.data[0].get("role") or "user"}
     except HTTPException:
         pass
 

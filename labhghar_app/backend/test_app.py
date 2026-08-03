@@ -229,6 +229,76 @@ def test_auth_signup_and_login():
     assert response.status_code == 401
     assert "Galat email ya password" in response.json()["detail"]
 
+def test_auth_profile_and_verification():
+    # 1. Signup
+    signup_data = {
+        "name": "Karan Johar",
+        "email": "karan@example.com",
+        "password": "Password123",
+        "category": "General",
+        "age": 40,
+        "state": "Maharashtra",
+        "gender": "Male"
+    }
+    signup_res = client.post("/api/auth/signup", json=signup_data)
+    assert signup_res.status_code == 200
+    token = signup_res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 2. Get /me
+    me_res = client.get("/api/auth/me", headers=headers)
+    assert me_res.status_code == 200
+    assert me_res.json()["name"] == "Karan Johar"
+
+    # 3. Get /token-info
+    info_res = client.get("/api/auth/token-info", headers=headers)
+    assert info_res.status_code == 200
+    assert info_res.json()["user_id"] is not None
+
+    # 4. Update profile
+    update_data = {
+        "phone": "9876543210",
+        "income": "500000",
+        "education": "Graduate"
+    }
+    update_res = client.put("/api/auth/update-profile", json=update_data, headers=headers)
+    assert update_res.status_code == 200
+    assert update_res.json()["phone"] == "9876543210"
+    assert update_res.json()["income"] == "500000"
+    assert update_res.json()["education"] == "Graduate"
+
+    # 5. Change password
+    change_pw_data = {
+        "old_password": "Password123",
+        "new_password": "NewPassword123"
+    }
+    change_res = client.post("/api/auth/change-password", json=change_pw_data, headers=headers)
+    assert change_res.status_code == 200
+
+    # 6. Forgot password (no auth required)
+    reset_data = {
+        "email": "karan@example.com",
+        "new_password": "ResetPassword123"
+    }
+    reset_res = client.post("/api/auth/forgot-password", json=reset_data)
+    assert reset_res.status_code == 200
+
+    # 7. Generate verification PIN
+    pin_res = client.post("/api/auth/generate-pin", headers=headers)
+    assert pin_res.status_code == 200
+    pin = pin_res.json()["pin"]
+    assert len(pin) == 6
+
+    # 8. Verify correct PIN
+    verify_res = client.post("/api/auth/verify-pin", json={"pin": pin}, headers=headers)
+    assert verify_res.status_code == 200
+    assert verify_res.json()["verified"] is True
+
+    # 9. Verify incorrect PIN should fail
+    verify_bad = client.post("/api/auth/verify-pin", json={"pin": "000000"}, headers=headers)
+    assert verify_bad.status_code == 401
+
+
 # ==========================================
 # 4. Schemes Endpoints Tests
 # ==========================================
